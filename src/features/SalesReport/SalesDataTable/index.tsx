@@ -10,7 +10,7 @@ import {
   GridValueGetterParams,
 } from "@mui/x-data-grid";
 import { IAccumulatedPayment, ISalesDataPerDate, IDishSoldData, IExtraSoldData, IDishPaymentMethodTotal } from "@/interfaces/IReceiptReport";
-import { ramdonKey } from "@/utils";
+import { ramdonKey, roundOneDecimal } from "@/utils";
 import {
   Box,
   Dialog,
@@ -377,13 +377,13 @@ const DialogDishesModal = (
                   {item.name}
                 </TableCell>
                 <TableCell align="center">{item.quantity}</TableCell>
-                <TableCell align="right">{item.unitPrice.toFixed(2)}</TableCell>
+                <TableCell align="right">{roundOneDecimal(item.unitPrice).toFixed(2)}</TableCell>
                 {paymentMethodData.map((pm) => (
                   <TableCell key={ramdonKey("pm-cell")} align="right">
-                    {getPaymentMethodAmountById(item.paymentMethodTotals, pm.id).toFixed(2)}
+                    {roundOneDecimal(getPaymentMethodAmountById(item.paymentMethodTotals, pm.id)).toFixed(2)}
                   </TableCell>
                 ))}
-                <TableCell align="right">{item.totalAmount.toFixed(2)}</TableCell>
+                <TableCell align="right">{roundOneDecimal(item.totalAmount).toFixed(2)}</TableCell>
               </TableRow>
             ))}
             
@@ -398,12 +398,12 @@ const DialogDishesModal = (
                 );
                 return (
                   <TableCell key={ramdonKey("pm-total")} align="right" sx={{ fontWeight: "bold", color: "primary.main" }}>
-                    {totalPorPm.toFixed(2)}
+                    {roundOneDecimal(totalPorPm).toFixed(2)}
                   </TableCell>
                 );
               })}
               <TableCell align="right" sx={{ fontWeight: "bold", color: "primary.main" }}>
-                {items.reduce((acc, item) => acc + item.totalAmount, 0).toFixed(2)}
+                {roundOneDecimal(items.reduce((acc, item) => acc + item.totalAmount, 0)).toFixed(2)}
               </TableCell>
             </TableRow>
           </TableBody>
@@ -485,16 +485,16 @@ const DialogDishesModal = (
         // Cant
         row.push({ v: item.quantity, t: "n", s: getRowStyle("center") });
         // Precio
-        row.push({ v: Number(item.unitPrice), t: "n", s: getRowStyle("right") });
+        row.push({ v: roundOneDecimal(Number(item.unitPrice)), t: "n", s: getRowStyle("right") });
 
         // Dynamic Payment methods
         paymentMethodData.forEach((pm) => {
           const amount = getPaymentMethodAmountById(item.paymentMethodTotals, pm.id);
-          row.push({ v: Number(amount), t: "n", s: getRowStyle("right") });
+          row.push({ v: roundOneDecimal(Number(amount)), t: "n", s: getRowStyle("right") });
         });
 
         // Total
-        row.push({ v: Number(item.totalAmount), t: "n", s: getRowStyle("right") });
+        row.push({ v: roundOneDecimal(Number(item.totalAmount)), t: "n", s: getRowStyle("right") });
 
         wsData.push(row);
         currentRowIndex++;
@@ -508,14 +508,14 @@ const DialogDishesModal = (
       totalsRow.push({ v: "", t: "s" });
 
       paymentMethodData.forEach((pm) => {
-        const totalPorPm = items.reduce(
+        const totalPorPm = roundOneDecimal(items.reduce(
           (acc, item) => acc + getPaymentMethodAmountById(item.paymentMethodTotals, pm.id),
           0
-        );
+        ));
         totalsRow.push({ v: Number(totalPorPm), t: "n", s: { ...getRowStyle("right"), font: { bold: true, color: { rgb: "000000" } } } });
       });
 
-      const grandTotal = items.reduce((acc, item) => acc + item.totalAmount, 0);
+      const grandTotal = roundOneDecimal(items.reduce((acc, item) => acc + item.totalAmount, 0));
       totalsRow.push({ v: Number(grandTotal), t: "n", s: { ...getRowStyle("right"), font: { bold: true, color: { rgb: "000000" } } } });
 
       wsData.push(totalsRow);
@@ -553,9 +553,9 @@ const DialogDishesModal = (
       const textBlackStyle = { font: { bold: true, color: { rgb: "000000" } } };
 
       paymentMethodData.forEach((pm) => {
-        const totalPlatos = normalizedPlatos.reduce((acc, item) => acc + getPaymentMethodAmountById(item.paymentMethodTotals, pm.id), 0);
-        const totalExtras = normalizedExtras.reduce((acc, item) => acc + getPaymentMethodAmountById(item.paymentMethodTotals, pm.id), 0);
-        const totalPmGral = totalPlatos + totalExtras;
+        const totalPlatos = roundOneDecimal(normalizedPlatos.reduce((acc, item) => acc + getPaymentMethodAmountById(item.paymentMethodTotals, pm.id), 0));
+        const totalExtras = roundOneDecimal(normalizedExtras.reduce((acc, item) => acc + getPaymentMethodAmountById(item.paymentMethodTotals, pm.id), 0));
+        const totalPmGral = roundOneDecimal(totalPlatos + totalExtras);
         
         grandTotalRow.push({ 
           v: Number(totalPmGral), 
@@ -564,9 +564,10 @@ const DialogDishesModal = (
         });
       });
 
-      const totalFinalGral = 
+      const totalFinalGral = roundOneDecimal(
         normalizedPlatos.reduce((acc, item) => acc + item.totalAmount, 0) +
-        normalizedExtras.reduce((acc, item) => acc + item.totalAmount, 0);
+        normalizedExtras.reduce((acc, item) => acc + item.totalAmount, 0)
+      );
 
       grandTotalRow.push({ 
         v: Number(totalFinalGral), 
@@ -585,7 +586,7 @@ const DialogDishesModal = (
       discountRow.push({ v: "", t: "s" });
       discountRow.push({ v: "", t: "s" });
       paymentMethodData.forEach(() => discountRow.push({ v: "", t: "s" }));
-      discountRow.push({ v: Number(totalDiscount), t: "n", s: { ...getRowStyle("right"), font: { bold: true, color: { rgb: "C00000" } } } });
+      discountRow.push({ v: Number(roundOneDecimal(totalDiscount)), t: "n", s: { ...getRowStyle("right"), font: { bold: true, color: { rgb: "C00000" } } } });
       wsData.push(discountRow);
       merges.push({ s: { r: currentRowIndex, c: 0 }, e: { r: currentRowIndex, c: 2 + paymentMethodData.length } });
       currentRowIndex++;
@@ -596,7 +597,7 @@ const DialogDishesModal = (
       finalRow.push({ v: "", t: "s" });
       finalRow.push({ v: "", t: "s" });
       paymentMethodData.forEach(() => finalRow.push({ v: "", t: "s" }));
-      finalRow.push({ v: Number(totalFinalGral - totalDiscount), t: "n", s: { ...getRowStyle("right"), font: { bold: true, color: { rgb: "000000" } } } });
+      finalRow.push({ v: Number(roundOneDecimal(totalFinalGral - totalDiscount)), t: "n", s: { ...getRowStyle("right"), font: { bold: true, color: { rgb: "000000" } } } });
       wsData.push(finalRow);
       merges.push({ s: { r: currentRowIndex, c: 0 }, e: { r: currentRowIndex, c: 2 + paymentMethodData.length } });
       currentRowIndex++;

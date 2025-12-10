@@ -40,7 +40,7 @@ import ReceiptTypeAndCash from "@/features/Receipt/ReceiptTypeAndCash";
 
 // Utils, Services & Interfaces
 import { createObject, fetchAll } from "@/services/HttpRequests";
-import { removeAccents, roundTwoDecimal } from "@/utils";
+import { removeAccents, roundOneDecimal } from "@/utils";
 import { showErrorMessage, showSuccessMessage } from "@/lib";
 import { APP_ROUTES } from "@/routes";
 import DiscountType from "@/enum/DiscountType";
@@ -134,7 +134,7 @@ const ReceiptSection: React.FC<ReceiptSectionProps> = ({
   );
 
   const initialValues: IReceiptInfo = {
-    subTotal: roundTwoDecimal(subTotal),
+    subTotal: roundOneDecimal(subTotal),
     igv: 0,
     additionalAmount: 0,
     discount,
@@ -155,7 +155,7 @@ const ReceiptSection: React.FC<ReceiptSectionProps> = ({
           (acc, curr) => acc + curr.amount,
           0
         ) || 0;
-      const newTotal = roundTwoDecimal(
+      const newTotal = roundOneDecimal(
         baseTotalAfterDiscount + prev.additionalAmount
       );
 
@@ -165,21 +165,21 @@ const ReceiptSection: React.FC<ReceiptSectionProps> = ({
         discount,
         discountType,
         total: newTotal,
-        amountDue: roundTwoDecimal(newTotal - currentPaid),
+        amountDue: roundOneDecimal(newTotal - currentPaid),
       };
     });
   }, [baseTotalAfterDiscount, subTotal, discount, discountType]);
 
   useEffect(() => {
     setReceiptDetails((prev) => {
-      let discountAmount = prev.discount;
+      let discountAmount = discount;
 
-      if (prev.discountType === "percentage") {
-        discountAmount = (prev.subTotal * prev.discount) / 100;
+      if (discountType === "percentage") {
+        discountAmount = (subTotal * discount) / 100;
       }
 
-      const calculatedTotal = roundTwoDecimal(
-        prev.subTotal + prev.igv + prev.additionalAmount - discountAmount
+      const calculatedTotal = roundOneDecimal(
+        subTotal + prev.igv + prev.additionalAmount - discountAmount
       );
 
       const totalPaid =
@@ -191,15 +191,15 @@ const ReceiptSection: React.FC<ReceiptSectionProps> = ({
       return {
         ...prev,
         total: calculatedTotal,
-        amountDue: roundTwoDecimal(calculatedTotal - totalPaid),
+        amountDue: roundOneDecimal(calculatedTotal - totalPaid),
       };
     });
   }, [
     receiptDetails.additionalAmount,
     receiptDetails.receiptDetailsCollection,
-    receiptDetails.discount,
-    receiptDetails.discountType,
-    receiptDetails.subTotal,
+    discount,
+    discountType,
+    subTotal,
   ]);
 
   const handleClose = useCallback(() => {

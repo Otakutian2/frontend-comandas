@@ -32,6 +32,7 @@ import Title from "@/components/Title";
 import { ICommandDetailsGet } from "@/interfaces/ICommand";
 import { IReceiptInfo } from "@/interfaces/IReceipt";
 import { IPaymentMethodGet } from "@/interfaces/IPaymentMethod";
+import { roundOneDecimal } from "@/utils";
 
 // --- Estilos Personalizados ---
 
@@ -108,7 +109,7 @@ const ReceiptDetails: React.FC<ReceiptDetailsProps> = ({
     }
 
     if (receiptDetails.discountType === "percentage") {
-      const discountAmount = (receiptDetails.subTotal * discountValue) / 100;
+      const discountAmount = roundOneDecimal((receiptDetails.subTotal * discountValue) / 100);
 
       return (
         <Stack alignItems="flex-end">
@@ -124,7 +125,7 @@ const ReceiptDetails: React.FC<ReceiptDetailsProps> = ({
 
     return (
       <Typography variant="body1" color="error.main" fontWeight="bold">
-        - S/. {discountValue.toFixed(2)}
+        - S/. {roundOneDecimal(discountValue).toFixed(2)}
       </Typography>
     );
   };
@@ -263,7 +264,7 @@ const ReceiptDetails: React.FC<ReceiptDetailsProps> = ({
                 Subtotal
               </TableCellFooter>
               <TableCellFooter align="right" sx={{ fontWeight: 500 }}>
-                S/. {receiptDetails.subTotal.toFixed(2)}
+                S/. {roundOneDecimal(receiptDetails.subTotal).toFixed(2)}
               </TableCellFooter>
             </TableRow>
 
@@ -284,7 +285,7 @@ const ReceiptDetails: React.FC<ReceiptDetailsProps> = ({
               <TableRow>
                 <TableCellFooter align="right">Adicional</TableCellFooter>
                 <TableCellFooter align="right">
-                  S/. {receiptDetails.additionalAmount.toFixed(2)}
+                  S/. {roundOneDecimal(receiptDetails.additionalAmount).toFixed(2)}
                 </TableCellFooter>
               </TableRow>
             )}
@@ -297,7 +298,7 @@ const ReceiptDetails: React.FC<ReceiptDetailsProps> = ({
               </TableCellFooter>
               <TableCellFooter align="right" sx={{ pt: 2 }}>
                 <Typography variant="h6" color="primary.main" fontWeight={800}>
-                  S/. {receiptDetails.total.toFixed(2)}
+                  S/. {roundOneDecimal(receiptDetails.total).toFixed(2)}
                 </Typography>
               </TableCellFooter>
             </TableRow>
@@ -417,7 +418,7 @@ const ReceiptDetails: React.FC<ReceiptDetailsProps> = ({
               />
             ) : (
               <Typography variant="h5" color="error.main" fontWeight="800">
-                S/. {receiptDetails.amountDue.toFixed(2)}
+                S/. {roundOneDecimal(receiptDetails.amountDue).toFixed(2)}
               </Typography>
             )}
           </Box>

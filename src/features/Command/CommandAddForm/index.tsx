@@ -18,7 +18,7 @@ import {
 import { ICurrentUser } from "@/interfaces/IUser";
 import { Formik, FormikProps } from "formik";
 import { createCommandSchemaDynamic } from "@/schemas/Command";
-import { onlyNumber } from "@/utils";
+import { onlyNumber, roundOneDecimal } from "@/utils";
 import UserRoles from "@/interfaces/UserRoles";
 import { useRouter } from "next/router";
 import Button from "@mui/material/Button";
@@ -100,11 +100,11 @@ const CommandAddForm: React.FC<CommandAddProps> = ({
     const value = Number(discountValue) || 0;
 
     if (type === "percentage") {
-      return Math.max(0, originalPrice - originalPrice * (value / 100));
+      return roundOneDecimal(Math.max(0, originalPrice - originalPrice * (value / 100)));
     } else if (type === "amount") {
-      return Math.max(0, originalPrice - value);
+      return roundOneDecimal(Math.max(0, originalPrice - value));
     }
-    return originalPrice;
+    return roundOneDecimal(originalPrice);
   };
   const onlyNumber = (event: any) => {
     const key = event.key;
