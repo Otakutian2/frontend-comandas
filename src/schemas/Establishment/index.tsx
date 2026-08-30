@@ -26,6 +26,7 @@ const establishmentSchema: Yup.ObjectSchema<IEstablishmentPrincipal> =
         "El RUC debe contener 11 dígitos y no puede empezar con 0"
       )
       .required(),
+    promoQrImagePath: Yup.string(),
   });
 
 export default establishmentSchema;

@@ -11,6 +11,7 @@ export * from "./IEstablishment";
 export * from "./IFormProps";
 export type { default as IMenuItemsProps } from "./IMenuItemsProps";
 export type { default as IMenuItemsWithSubItemsProps } from "./IMenuItemsWithSubItemsProps";
+export * from "./IParameter";
 export * from "./IPaymentMethod";
 export type { default as IResponseMessage } from "./IResponseMessage";
 export * from "./IRole";

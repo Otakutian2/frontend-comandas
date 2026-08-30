@@ -3,6 +3,7 @@ interface IEstablishmentPrincipal {
   phone: string;
   address: string;
   ruc: string;
+  promoQrImagePath?: string;
 }
 
 interface IEstablishmentGet extends IEstablishmentPrincipal {

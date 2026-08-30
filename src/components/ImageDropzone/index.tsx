@@ -10,15 +10,17 @@ import { useDropzone } from "react-dropzone";
 interface IImageDropzoneProps {
   onDrop: (file: File) => void;
   isSubmitting: boolean;
-  imageDish?: string;
+  imageUrl?: string;
+  size?: number;
 }
 
 const ImageDropzone = ({
   onDrop,
   isSubmitting,
-  imageDish,
+  imageUrl,
+  size = 180,
 }: IImageDropzoneProps) => {
-  const [image, setImage] = useState<string | null>(imageDish || null);
+  const [image, setImage] = useState<string | null>(imageUrl || null);
 
   const handleDrop = (acceptedFiles: File[]) => {
     if (acceptedFiles.length === 0) {
@@ -54,8 +56,8 @@ const ImageDropzone = ({
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        width: 180,
-        height: 180,
+        width: size,
+        height: size,
         border: "1px dashed rgba(0, 0, 0, 0.12)",
         margin: "auto",
         backgroundColor: "#f4f6f8",
@@ -64,12 +66,15 @@ const ImageDropzone = ({
       {...getRootProps()}
     >
       <input {...getInputProps()} disabled={isSubmitting} />
-      {image ? (
+        {image ? (
         <Image
           src={image}
           alt={`Dish Image`}
           width={800}
           height={600}
+          // Si la URL es remota (http/https), saltar el optimizer de Next.js para evitar
+          // errores de cert HTTPS self-signed en dev (el browser ya aceptó el cert al cargar la página).
+          unoptimized={image.startsWith("http")}
           style={{
             width: "100%",
             height: "100%",

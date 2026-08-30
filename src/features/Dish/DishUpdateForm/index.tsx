@@ -79,7 +79,7 @@ const DishUpdateForm = ({
             <Grid container spacing={1.5} marginY={2}>
               <Grid item xs={12} sx={{ textAlign: "center" }}>
                 <ImageDropzone
-                  imageDish={values.image}
+                  imageUrl={values.image}
                   isSubmitting={isSubmitting}
                   onDrop={(file) => {
                     setFile(file);

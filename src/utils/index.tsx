@@ -5,6 +5,7 @@ import { createTheme } from "@mui/material";
 import { esES } from "@mui/material/locale";
 import { esES as dataGridEsES } from "@mui/x-data-grid";
 import { esES as datePickersEsES } from "@mui/x-date-pickers";
+import AxiosServices from "@/services/Axios";
 
 const handleLastPageDeletion = (
   gridApiRef: MutableRefObject<GridApiCommunity>,
@@ -39,6 +40,38 @@ const uploadToCloudinary = async (file: File) => {
   } catch (error) {
     console.log(error);
   }
+};
+
+const uploadQr = async (file: File, establishmentId: number): Promise<string> => {
+  const formData = new FormData();
+
+  formData.append("file", file);
+
+  const response = await AxiosServices.post<{ path: string }>(
+    `api/upload/qr?establishmentId=${establishmentId}`,
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } }
+  );
+
+  return response.data.path;
+};
+
+const buildBackendImageUrl = (relativePath?: string): string => {
+  if (!relativePath) {
+    return "";
+  }
+
+  if (/^https?:\/\//i.test(relativePath)) {
+    return relativePath;
+  }
+
+  const base = process.env.NEXT_PUBLIC_BASE_URL || "";
+  const trimmedBase = base.endsWith("/") ? base.slice(0, -1) : base;
+  const trimmedPath = relativePath.startsWith("/")
+    ? relativePath
+    : `/${relativePath}`;
+
+  return `${trimmedBase}${trimmedPath}`;
 };
 
 let theme = createTheme({
@@ -237,6 +270,8 @@ const generateUUID = (): string => {
 export {
   handleLastPageDeletion,
   uploadToCloudinary,
+  uploadQr,
+  buildBackendImageUrl,
   theme,
   removeAccents,
   onlyNumber,

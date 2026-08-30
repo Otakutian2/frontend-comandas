@@ -14,7 +14,16 @@ const nextConfig = {
       {
        protocol: "https",
         hostname: "placehold.co",
-      }
+      },
+      {
+        protocol: "https",
+        hostname: "localhost",
+        port: "7208",
+      },
+      {
+        protocol: "https",
+        hostname: "arielplacer-001-site1.qtempurl.com",
+      },
     ],
   },
 };
