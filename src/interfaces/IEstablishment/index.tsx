@@ -4,6 +4,7 @@ interface IEstablishmentPrincipal {
   address: string;
   ruc: string;
   promoQrImagePath?: string;
+  promoMessage?: string;
 }
 
 interface IEstablishmentGet extends IEstablishmentPrincipal {

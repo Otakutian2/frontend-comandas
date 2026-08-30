@@ -27,6 +27,8 @@ const establishmentSchema: Yup.ObjectSchema<IEstablishmentPrincipal> =
       )
       .required(),
     promoQrImagePath: Yup.string(),
+    promoMessage: Yup.string()
+      .max(500, "El mensaje promocional no puede superar los 500 caracteres"),
   });
 
 export default establishmentSchema;

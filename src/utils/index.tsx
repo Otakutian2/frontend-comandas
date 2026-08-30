@@ -56,6 +56,20 @@ const uploadQr = async (file: File, establishmentId: number): Promise<string> =>
   return response.data.path;
 };
 
+const uploadLogo = async (file: File, establishmentId: number): Promise<string> => {
+  const formData = new FormData();
+
+  formData.append("file", file);
+
+  const response = await AxiosServices.post<{ path: string }>(
+    `api/upload/logo?establishmentId=${establishmentId}`,
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } }
+  );
+
+  return response.data.path;
+};
+
 const buildBackendImageUrl = (relativePath?: string): string => {
   if (!relativePath) {
     return "";
@@ -271,6 +285,7 @@ export {
   handleLastPageDeletion,
   uploadToCloudinary,
   uploadQr,
+  uploadLogo,
   buildBackendImageUrl,
   theme,
   removeAccents,
