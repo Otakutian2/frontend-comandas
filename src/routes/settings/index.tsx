@@ -12,4 +12,5 @@ export const SETTINGS_ROUTES = {
   establishment: `${APP_PATHS.base}${SETTINGS_PATHS.base}/establishment`,
   paymentMethod: `${APP_PATHS.base}${SETTINGS_PATHS.base}/payment-method`,
   table: `${APP_PATHS.base}${SETTINGS_PATHS.base}/table`,
+  customer: `${APP_PATHS.base}${SETTINGS_PATHS.base}/customer`,
 };

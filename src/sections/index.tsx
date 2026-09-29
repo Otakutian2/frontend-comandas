@@ -7,3 +7,4 @@ export { default as PaymentMethodSection } from "./PaymentMethodSection";
 export { default as SalesReportSection } from "./SalesReportSection";
 export { default as TableSection } from "./TableSection";
 export { default as ReceiptReportSection } from "./ReceiptReportSection";
+export { default as CustomerSection } from "./CustomerSection";
