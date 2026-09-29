@@ -1,193 +1,232 @@
-import Grid from "@mui/material/Grid";
-import TextField from "@mui/material/TextField";
+import React, { useState } from "react";
+import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
-import Alert from "@mui/material/Alert";
-import DialogTitle from "@mui/material/DialogTitle";
-import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
-import customerCreateSchema from "@/schemas/Customer";
-import Swal from "sweetalert2";
-import { Formik } from "formik";
-import { createObject } from "@/services/HttpRequests";
-import { onlyNumber } from "@/utils";
-import { showErrorMessage, showSuccessToastMessage } from "@/lib/Messages";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import Grid from "@mui/material/Grid";
+import TextField from "@mui/material/TextField";
+import { Formik, Form } from "formik";
 import { AxiosError } from "axios";
-import { ICustomerGet, ICustomerPrincipal } from "@/interfaces/ICustomer";
-import PermIdentityIcon from "@mui/icons-material/PermIdentity";
-import PersonAddIcon from "@mui/icons-material/PersonAdd";
-import BadgeIcon from "@mui/icons-material/Badge";
-import InputAdornment from "@mui/material/InputAdornment";
-import Title from "@/components/Title";
-import LoaderComponent from "@/components/LoaderComponent";
+import customerCreateSchema from "@/schemas/Customer";
+import { createCustomer } from "@/services/Customer";
+import { showSuccessToastMessage } from "@/lib/Messages";
+import { ICustomerGet, ICustomerPrincipal } from "@/interfaces";
 import { IReceiptInfo } from "@/interfaces/IReceipt";
-import React, { useState } from "react";
+import CustomerDocumentTypeSelect from "../CustomerDocumentTypeSelect";
+import CustomerAddressForm from "../CustomerAddressForm";
 
+// Props del formulario de alta de cliente.
+//
+// `setReceiptDetails` y `setDni` se mantienen opcionales para preservar la
+// back-compat con `ReceiptAddRetrieveCustomer` (WU-11), que los pasa como
+// requeridos hoy. TS permite pasar props requeridas a un componente que las
+// declara opcionales, así que ningún consumidor existente rompe.
+//
+// `onCustomerCreated` es el callback opcional para consumidores nuevos
+// (ej. página de settings WU-09) que quieran refrescar su lista.
+interface ICustomerAddFormProps {
+  open: boolean;
+  closeDialog: () => void;
+  // Compatibilidad con ReceiptAddRetrieveCustomer (existente).
+  setReceiptDetails?: React.Dispatch<React.SetStateAction<IReceiptInfo>>;
+  setDni?: React.Dispatch<React.SetStateAction<string>>;
+  // Callback opcional para otros consumidores (admin/settings).
+  onCustomerCreated?: (customer: ICustomerGet) => void;
+}
+
+// Valores iniciales alineados con `customerCreateSchema` (Yup.ObjectSchema<ICustomerPrincipal>).
+// Los campos legacy `firstName/lastName/dni` se inicializan vacíos para que
+// coincidan con el tipo aunque no se editen.
 const initialValues: ICustomerPrincipal = {
+  fullName: "",
+  document: "",
+  documentTypeId: null,
+  phone: "",
+  email: "",
+  addresses: [],
+  // Legacy
   firstName: "",
   lastName: "",
   dni: "",
 };
 
-interface CustomerAddFormProps {
-  open: boolean;
-  closeDialog: () => void;
-  setReceiptDetails: React.Dispatch<React.SetStateAction<IReceiptInfo>>;
-  setDni: React.Dispatch<React.SetStateAction<string>>;
-}
-
-const CustomerAddForm: React.FC<CustomerAddFormProps> = ({
+const CustomerAddForm: React.FC<ICustomerAddFormProps> = ({
   open,
   closeDialog,
   setReceiptDetails,
   setDni,
+  onCustomerCreated,
 }) => {
   const [messageError, setMessageError] = useState<string>("");
 
   return (
-    <Formik<ICustomerPrincipal>
-      initialValues={initialValues}
-      validateOnChange={false}
-      validationSchema={customerCreateSchema}
-      onSubmit={async (newCustomer) => {
-        try {
-          const customer = await createObject<ICustomerGet, ICustomerPrincipal>(
-            "api/customer",
-            newCustomer
-          );
+    <Dialog open={open} onClose={closeDialog} maxWidth="md" fullWidth>
+      <DialogTitle>Nuevo Cliente</DialogTitle>
+      <Formik<ICustomerPrincipal>
+        initialValues={initialValues}
+        validateOnChange={false}
+        validationSchema={customerCreateSchema}
+        onSubmit={async (newCustomer, { setSubmitting }) => {
+          try {
+            const customer = await createCustomer(newCustomer);
 
-          setMessageError("");
-          setReceiptDetails((prev) => ({ ...prev, customer: customer }));
-          setDni(customer.dni);
-          closeDialog();
-          showSuccessToastMessage("El cliente se ha registrado correctamente");
-        } catch (err) {
-          const error = err as AxiosError;
-          setMessageError(error.response?.data as string);
-        }
-      }}
-    >
-      {({
-        values,
-        errors,
-        handleChange,
-        isSubmitting,
-        handleSubmit,
-        resetForm,
-      }) => (
-        <Dialog sx={{ zIndex: 1400 }} open={open} fullWidth maxWidth="xs">
-          <DialogTitle>
-            <Box sx={{ textAlign: "center" }}>
-              <PersonAddIcon sx={{ fontSize: "5rem" }} color="primary" />
-
-              <Title sx={{ mb: 0 }}>Agregar Cliente</Title>
-            </Box>
-          </DialogTitle>
-          <DialogContent>
-            <form onSubmit={handleSubmit} id="form-add-customer">
+            setMessageError("");
+            // Back-compat: si el consumidor pasó estos setters, los invocamos.
+            if (setReceiptDetails) {
+              setReceiptDetails((prev) => ({ ...prev, customer }));
+            }
+            if (setDni) {
+              setDni(customer.document ?? customer.dni ?? "");
+            }
+            if (onCustomerCreated) {
+              onCustomerCreated(customer);
+            }
+            closeDialog();
+            showSuccessToastMessage(
+              "El cliente se ha registrado correctamente"
+            );
+          } catch (err) {
+            const error = err as AxiosError<{ message?: string }>;
+            const msg =
+              error.response?.data?.message ??
+              "No se pudo registrar el cliente";
+            setMessageError(msg);
+          } finally {
+            setSubmitting(false);
+          }
+        }}
+      >
+        {({
+          values,
+          errors,
+          touched,
+          handleChange,
+          isSubmitting,
+          setFieldValue,
+          resetForm,
+        }) => (
+          <Form id="form-add-customer">
+            <DialogContent>
               {messageError && <Alert severity="error">{messageError}</Alert>}
-              <Grid container spacing={1.5} marginY={2}>
-                <Grid item xs={12}>
+              <Grid container spacing={2} marginY={1}>
+                <Grid item xs={12} sm={6}>
                   <TextField
-                    id="dni"
+                    id="fullName"
+                    name="fullName"
                     type="text"
-                    label="DNI"
-                    error={Boolean(errors.dni)}
-                    value={values.dni}
-                    onChange={handleChange}
-                    onKeyDown={onlyNumber}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <PermIdentityIcon color="primary" />
-                        </InputAdornment>
-                      ),
-                      componentsProps: { input: { maxLength: 8 } },
-                    }}
-                    helperText={errors.dni}
-                    disabled={isSubmitting}
+                    label="Nombre completo"
                     fullWidth
+                    required
+                    value={values.fullName}
+                    onChange={handleChange}
+                    error={Boolean(touched.fullName && errors.fullName)}
+                    helperText={touched.fullName && errors.fullName}
+                    disabled={isSubmitting}
+                  />
+                </Grid>
+
+                <Grid item xs={12} sm={6}>
+                  <TextField
+                    id="document"
+                    name="document"
+                    type="text"
+                    label="Nro. de documento"
+                    fullWidth
+                    value={values.document ?? ""}
+                    onChange={handleChange}
+                    error={Boolean(touched.document && errors.document)}
+                    helperText={touched.document && errors.document}
+                    disabled={isSubmitting}
+                  />
+                </Grid>
+
+                <Grid item xs={12} sm={6}>
+                  <CustomerDocumentTypeSelect
+                    value={values.documentTypeId ?? null}
+                    onChange={(id) => setFieldValue("documentTypeId", id)}
+                    disabled={isSubmitting}
+                  />
+                </Grid>
+
+                <Grid item xs={12} sm={6}>
+                  <TextField
+                    id="phone"
+                    name="phone"
+                    type="text"
+                    label="Teléfono"
+                    fullWidth
+                    value={values.phone ?? ""}
+                    onChange={handleChange}
+                    error={Boolean(touched.phone && errors.phone)}
+                    helperText={touched.phone && errors.phone}
+                    disabled={isSubmitting}
                   />
                 </Grid>
 
                 <Grid item xs={12}>
                   <TextField
-                    id="firstName"
-                    type="text"
-                    label="Nombres"
-                    error={Boolean(errors.firstName)}
-                    value={values.firstName}
-                    onChange={handleChange}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <BadgeIcon color="primary" />
-                        </InputAdornment>
-                      ),
-                      componentsProps: { input: { maxLength: 50 } },
-                    }}
-                    helperText={errors.firstName}
-                    disabled={isSubmitting}
+                    id="email"
+                    name="email"
+                    type="email"
+                    label="Email"
                     fullWidth
+                    value={values.email ?? ""}
+                    onChange={handleChange}
+                    error={Boolean(touched.email && errors.email)}
+                    helperText={touched.email && errors.email}
+                    disabled={isSubmitting}
                   />
                 </Grid>
 
                 <Grid item xs={12}>
-                  <TextField
-                    id="lastName"
-                    type="text"
-                    label="Apellidos"
-                    error={Boolean(errors.lastName)}
-                    value={values.lastName}
-                    onChange={handleChange}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <BadgeIcon color="primary" />
-                        </InputAdornment>
-                      ),
-                      componentsProps: { input: { maxLength: 50 } },
-                    }}
-                    helperText={errors.lastName}
+                  <CustomerAddressForm
+                    addresses={values.addresses ?? []}
+                    onChange={(addrs) => setFieldValue("addresses", addrs)}
                     disabled={isSubmitting}
-                    fullWidth
                   />
                 </Grid>
               </Grid>
-            </form>
-          </DialogContent>
-          <DialogActions>
-            <Box
-              sx={{ display: "flex", width: "100%", gap: 2, flexWrap: "wrap" }}
-            >
-              <Button
-                sx={{ flexGrow: 1 }}
-                variant="contained"
-                type="submit"
-                form="form-add-customer"
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? <LoaderComponent size="1.5rem" /> : "Agregar"}
-              </Button>
-              <Button
-                sx={{ flexGrow: 1 }}
-                variant="contained"
-                color="error"
-                disabled={isSubmitting}
-                onClick={() => {
-                  closeDialog();
-                  setMessageError("");
-                  resetForm();
+            </DialogContent>
+
+            <DialogActions>
+              <Box
+                sx={{
+                  display: "flex",
+                  width: "100%",
+                  gap: 2,
+                  flexWrap: "wrap",
                 }}
               >
-                Cancelar
-              </Button>
-            </Box>
-          </DialogActions>
-        </Dialog>
-      )}
-    </Formik>
+                <Button
+                  sx={{ flexGrow: 1 }}
+                  variant="contained"
+                  color="error"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    closeDialog();
+                    setMessageError("");
+                    resetForm();
+                  }}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  sx={{ flexGrow: 1 }}
+                  variant="contained"
+                  type="submit"
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? "Guardando..." : "Agregar"}
+                </Button>
+              </Box>
+            </DialogActions>
+          </Form>
+        )}
+      </Formik>
+    </Dialog>
   );
 };
 

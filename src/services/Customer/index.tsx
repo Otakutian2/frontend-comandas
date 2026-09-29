@@ -1,4 +1,9 @@
-import { HttpRequests } from "../HttpRequests";
+import {
+  createObject,
+  deleteObject,
+  getObject,
+  updateObject,
+} from "../HttpRequests";
 import {
   ICustomerCreate,
   ICustomerGet,
@@ -14,7 +19,7 @@ const BASE = "api/customer";
 
 // Lista todos los clientes activos.
 export const getAllCustomers = async (): Promise<ICustomerGet[]> => {
-  return HttpRequests.getObject<ICustomerGet[]>(BASE);
+  return getObject<ICustomerGet[]>(BASE);
 };
 
 // Obtiene un cliente por id. Devuelve `null` si el backend responde 404
@@ -23,7 +28,7 @@ export const getCustomerById = async (
   id: number
 ): Promise<ICustomerGet | null> => {
   try {
-    return await HttpRequests.getObject<ICustomerGet>(`${BASE}/${id}/details`);
+    return await getObject<ICustomerGet>(`${BASE}/${id}/details`);
   } catch {
     return null;
   }
@@ -32,7 +37,7 @@ export const getCustomerById = async (
 // Devuelve el "Consumidor Final" del sistema.
 // Es un cliente especial creado por seed; no se puede eliminar.
 export const getFinalConsumer = async (): Promise<ICustomerGet> => {
-  return HttpRequests.getObject<ICustomerGet>(`${BASE}/final-consumer`);
+  return getObject<ICustomerGet>(`${BASE}/final-consumer`);
 };
 
 // Búsqueda paginada con filtros opcionales (fullName, document, phone, documentTypeId).
@@ -53,7 +58,7 @@ export const searchCustomers = async (params: {
   }
   query.set("page", String(params.page ?? 1));
   query.set("pageSize", String(params.pageSize ?? 20));
-  return HttpRequests.getObject<ICustomerSearchResult<ICustomerGet>>(
+  return getObject<ICustomerSearchResult<ICustomerGet>>(
     `${BASE}/search?${query.toString()}`
   );
 };
@@ -62,7 +67,7 @@ export const searchCustomers = async (params: {
 export const createCustomer = async (
   dto: ICustomerCreate
 ): Promise<ICustomerGet> => {
-  return HttpRequests.createObject<ICustomerGet, ICustomerCreate>(
+  return createObject<ICustomerGet, ICustomerCreate>(
     `${BASE}/from-dto`,
     dto
   );
@@ -73,7 +78,7 @@ export const updateCustomer = async (
   id: number,
   dto: ICustomerUpdate
 ): Promise<ICustomerGet> => {
-  return HttpRequests.updateObject<ICustomerGet, ICustomerUpdate>(
+  return updateObject<ICustomerGet, ICustomerUpdate>(
     `${BASE}/${id}`,
     dto
   );
@@ -81,14 +86,14 @@ export const updateCustomer = async (
 
 // Soft-delete (borrado lógico): marca isActive=false.
 export const deleteCustomer = async (id: number): Promise<void> => {
-  return HttpRequests.deleteObject<void>(`${BASE}/${id}`);
+  return deleteObject<void>(`${BASE}/${id}`);
 };
 
 // Lista los tipos de documento disponibles (DNI, Pasaporte, etc.).
 export const getCustomerDocumentTypes = async (): Promise<
   ICustomerDocumentTypeGet[]
 > => {
-  return HttpRequests.getObject<ICustomerDocumentTypeGet[]>(
+  return getObject<ICustomerDocumentTypeGet[]>(
     "api/customer-document-type"
   );
 };
@@ -98,7 +103,7 @@ export const addCustomerAddress = async (
   customerId: number,
   dto: { address: string; isPrimary: boolean }
 ): Promise<ICustomerAddressGet> => {
-  return HttpRequests.createObject<
+  return createObject<
     ICustomerAddressGet,
     { address: string; isPrimary: boolean }
   >(`${BASE}/${customerId}/addresses`, dto);
@@ -110,7 +115,7 @@ export const setCustomerAddressPrimary = async (
   customerId: number,
   addressId: number
 ): Promise<void> => {
-  return HttpRequests.updateObject<void, null>(
+  return updateObject<void, null>(
     `${BASE}/${customerId}/addresses/${addressId}/primary`,
     null as any
   );
