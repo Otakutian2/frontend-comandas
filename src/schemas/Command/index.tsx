@@ -15,6 +15,7 @@ const createCommandSchemaDynamic = (
       .lessThan(maxSeatCount + 1, `La cantidad permitida es ${maxSeatCount}`)
       .required(),
       customerAnonymous : Yup.string().max(150),
+      customerId: Yup.number().nullable().optional(),
       discountType: Yup.string().oneOf(["none", "percentage", "amount"]).required(),
       discount: Yup.number()
         .typeError("Debe ser un número")

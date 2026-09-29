@@ -1,26 +1,53 @@
 import Yup from "@/schemas/Config";
 import { ICustomerPrincipal } from "@/interfaces";
 
-const customerCreateSchema: Yup.ObjectSchema<ICustomerPrincipal> = Yup.object({
-  firstName: Yup.string()
-    .min(3)
-    .max(50)
-    .matches(
-      /^(?:[A-ZÁÉÍÓÚÜÑ][a-záéíóúüñA-ZÁÉÍÓÚÜÑ]*\s)*[A-ZÁÉÍÓÚÜÑ][a-záéíóúüñA-ZÁÉÍÓÚÜÑ]*$/,
-      "Debe comenzar con mayúscula y tener solo un espacio entre cada nombre"
-    )
-    .required(),
-  lastName: Yup.string()
-    .min(3)
-    .max(50)
-    .matches(
-      /^(?:[A-ZÁÉÍÓÚÜÑ][a-záéíóúüñA-ZÁÉÍÓÚÜÑ]*\s)*[A-ZÁÉÍÓÚÜÑ][a-záéíóúüñA-ZÁÉÍÓÚÜÑ]*$/,
-      "Debe comenzar con mayúscula y tener solo un espacio entre cada apellido"
-    )
-    .required(),
-  dni: Yup.string()
-    .matches(/^\d{8}$/, "Debe ser un número de 8 dígitos")
-    .required(),
-});
+// Schema de creación de un cliente.
+// Coincide con el backend (Schemas/CustomerSchema.cs).
+// Valida fullName + datos de contacto opcionales + direcciones opcionales.
+export const customerCreateSchema: Yup.ObjectSchema<ICustomerPrincipal> =
+  Yup.object({
+    fullName: Yup.string()
+      .min(3, "El nombre completo debe tener al menos 3 caracteres")
+      .max(100, "El nombre completo no puede exceder 100 caracteres")
+      .required("El nombre completo es requerido"),
+    document: Yup.string()
+      .max(20, "El documento no puede exceder 20 caracteres")
+      .nullable()
+      .optional(),
+    documentTypeId: Yup.number().nullable().optional(),
+    phone: Yup.string()
+      .max(20, "El teléfono no puede exceder 20 caracteres")
+      .nullable()
+      .optional(),
+    email: Yup.string()
+      .max(150, "El email no puede exceder 150 caracteres")
+      .email("El formato del email no es válido")
+      .nullable()
+      .optional(),
+    addresses: Yup.array()
+      .of(
+        Yup.object({
+          address: Yup.string()
+            .min(5, "La dirección debe tener al menos 5 caracteres")
+            .max(250, "La dirección no puede exceder 250 caracteres")
+            .required("La dirección es requerida"),
+          isPrimary: Yup.boolean().required(),
+        })
+      )
+      .nullable()
+      .optional()
+      .default([]),
 
+    // Legacy fields: opcionales, no se validan en formularios nuevos.
+    // Mantenidos por back-compat con código existente.
+    firstName: Yup.string().nullable().optional(),
+    lastName: Yup.string().nullable().optional(),
+    dni: Yup.string().nullable().optional(),
+  });
+
+// Schema de actualización: mismo shape que create. Alias por claridad.
+export const customerUpdateSchema = customerCreateSchema;
+
+// Default export para compatibilidad con imports existentes
+// (ej. CustomerAddForm usa `import customerCreateSchema from "@/schemas/Customer"`).
 export default customerCreateSchema;

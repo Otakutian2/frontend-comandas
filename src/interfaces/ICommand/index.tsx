@@ -1,4 +1,5 @@
 import DiscountType from "@/enum/DiscountType";
+import { ICustomerGet } from "../ICustomer";
 import { ICommandStateGet } from "../ICommandState";
 import { IDishGet } from "../IDish";
 import { IEmployeeGet } from "../IEmployee";
@@ -9,6 +10,7 @@ import { ITableGet } from "../ITable";
 interface ICommandPrincipal {
   seatCount?: number;
   customerAnonymous?: string | null;
+  customerId?: number | null;
   discountType?: DiscountType;
   discount?: number | null;
 }
@@ -29,6 +31,7 @@ interface ICommandGet extends ICommandPrincipal {
   tableRestaurant: ITableGet;
   commandState: ICommandStateGet;
   employee: IEmployeeGet;
+  customer?: ICustomerGet | null;
   commandDetailsCollection: ICommandDetailsGet[];
 }
 
