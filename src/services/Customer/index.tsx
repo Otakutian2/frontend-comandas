@@ -86,7 +86,7 @@ export const updateCustomer = async (
 
 // Soft-delete (borrado lógico): marca isActive=false.
 export const deleteCustomer = async (id: number): Promise<void> => {
-  return deleteObject<void>(`${BASE}/${id}`);
+  return deleteObject(`${BASE}/${id}`);
 };
 
 // Lista los tipos de documento disponibles (DNI, Pasaporte, etc.).

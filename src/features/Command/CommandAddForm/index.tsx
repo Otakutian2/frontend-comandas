@@ -8,7 +8,7 @@ import PersonIcon from "@mui/icons-material/Person";
 
 import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
 import PriceChangeIcon from "@mui/icons-material/PriceChange";
-import React from "react"; // Removed unnecessary useEffect import
+import React, { useEffect, useState } from "react";
 import { ITableGet } from "@/interfaces/ITable";
 import {
   ICommandDetailsGet,
@@ -24,8 +24,19 @@ import { useRouter } from "next/router";
 import Button from "@mui/material/Button";
 import DiscountIcon from "@mui/icons-material/Discount";
 import LocalOfferIcon from "@mui/icons-material/LocalOffer";
+import Box from "@mui/material/Box";
+import Chip from "@mui/material/Chip";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import Radio from "@mui/material/Radio";
+import RadioGroup from "@mui/material/RadioGroup";
+import Typography from "@mui/material/Typography";
+import CloseIcon from "@mui/icons-material/Close";
+import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import { MenuItem } from "@mui/material";
 import DiscountType from "@/enum/DiscountType";
+import { ICustomerGet } from "@/interfaces";
+import CustomerSearchSelect from "@/features/Customer/CustomerSearchSelect";
+import CustomerAddForm from "@/features/Customer/CustomerAddForm";
 
 interface CommandAddProps {
   table?: ITableGet | null;
@@ -66,6 +77,49 @@ const CommandAddForm: React.FC<CommandAddProps> = ({
     
   const tableId = router.query?.tableId as string;
   let verifyCantSeat = !isTakeWay;
+
+  // Estado de UI para el bloque "Cliente". No se envía al backend:
+  // solo gobierna qué bloque mostrar (registrado vs. anónimo) y mantiene
+  // la referencia del cliente seleccionado para sincronizarlo con Formik.
+  const [customerMode, setCustomerMode] = useState<"registered" | "anonymous">(
+    "anonymous"
+  );
+  const [selectedCustomer, setSelectedCustomer] = useState<ICustomerGet | null>(
+    null
+  );
+  const [openCustomerForm, setOpenCustomerForm] = useState(false);
+
+  // Sincroniza Formik con el modo y la selección local.
+  // Garantiza la regla "nunca ambos, nunca ninguno":
+  // - "registered" con cliente → customerId = id, customerAnonymous = null
+  // - "registered" sin cliente  → customerId = null, customerAnonymous = null
+  // - "anonymous"               → customerId = null, customerAnonymous queda libre
+  useEffect(() => {
+    const formik = customRef?.current;
+    if (!formik) return;
+
+    if (customerMode === "registered") {
+      formik.setFieldValue("customerAnonymous", null);
+      formik.setFieldValue(
+        "customerId",
+        selectedCustomer ? selectedCustomer.id : null
+      );
+    } else {
+      formik.setFieldValue("customerId", null);
+    }
+  }, [customerMode, selectedCustomer, customRef]);
+
+  // Al pasar a "anonymous" se descarta cualquier cliente seleccionado para
+  // evitar que quede un customerId residual en Formik.
+  const handleCustomerModeChange = (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const newMode = event.target.value as "registered" | "anonymous";
+    setCustomerMode(newMode);
+    if (newMode === "anonymous") {
+      setSelectedCustomer(null);
+    }
+  };
 
   // if (!command) {
   //   if (!isTakeWay && tableId) {
@@ -167,230 +221,307 @@ const CommandAddForm: React.FC<CommandAddProps> = ({
         );
 
         return (
-          <form onSubmit={handleSubmit}>
-            <Grid container spacing={2}>
-              {(table || command?.tableRestaurant) && (
-                <>
-                  <Grid item xs={12} sm={12}>
-                    <TextField
-                      label="Número de Mesa"
-                      type="text"
-                      defaultValue={table?.id || command?.tableRestaurant.id}
-                      InputLabelProps={{ shrink: true }}
-                      InputProps={{
-                        startAdornment: (
-                          <InputAdornment position="start">
-                            <TableRestaurantIcon color="primary" />
-                          </InputAdornment>
-                        ),
-                        readOnly: true,
-                      }}
-                      disabled={isSubmitting}
-                      fullWidth={true}
-                    />
-                  </Grid>
+          <>
+            <form onSubmit={handleSubmit}>
+              <Grid container spacing={2}>
+                {(table || command?.tableRestaurant) && (
+                  <>
+                    <Grid item xs={12} sm={12}>
+                      <TextField
+                        label="Número de Mesa"
+                        type="text"
+                        defaultValue={table?.id || command?.tableRestaurant.id}
+                        InputLabelProps={{ shrink: true }}
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <TableRestaurantIcon color="primary" />
+                            </InputAdornment>
+                          ),
+                          readOnly: true,
+                        }}
+                        disabled={isSubmitting}
+                        fullWidth={true}
+                      />
+                    </Grid>
 
-                  <Grid item xs={12} sm={12}>
+                    <Grid item xs={12} sm={12}>
+                      <TextField
+                        id="seatCount"
+                        type="number"
+                        label="Cantidad de Personas"
+                        error={Boolean(errors.seatCount)}
+                        value={values.seatCount}
+                        onChange={handleChange}
+                        onKeyDown={onlyNumber}
+                        InputLabelProps={{ shrink: true }}
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <PeopleAltIcon color="primary" />
+                            </InputAdornment>
+                          ),
+                          componentsProps: {
+                            input: { min: 1, max: maxSeatCount },
+                          },
+                          readOnly: !canManageCommand,
+                        }}
+                        disabled={isSubmitting}
+                        helperText={errors.seatCount}
+                        fullWidth={true}
+                      />
+                    </Grid>
+                  </>
+                )}
+
+                <Grid item xs={12} sm={12}>
+                  <TextField
+                    label="Estado de la Comanda"
+                    value={command?.commandState.name || "Preparando"}
+                    InputProps={{
+                      readOnly: true,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <SmartScreenIcon color="primary" />
+                        </InputAdornment>
+                      ),
+                    }}
+                    disabled={isSubmitting}
+                    fullWidth={true}
+                  />
+                </Grid>
+
+                <Grid hidden={verifyCantSeat} item xs={12} sm={12}>
+                  <Typography variant="subtitle1" gutterBottom>
+                    Cliente
+                  </Typography>
+                  <RadioGroup
+                    row
+                    value={customerMode}
+                    onChange={handleCustomerModeChange}
+                  >
+                    <FormControlLabel
+                      value="registered"
+                      control={<Radio />}
+                      label="Cliente registrado"
+                    />
+                    <FormControlLabel
+                      value="anonymous"
+                      control={<Radio />}
+                      label="Cliente anónimo"
+                    />
+                  </RadioGroup>
+
+                  {customerMode === "registered" ? (
+                    <Box
+                      sx={{
+                        mt: 2,
+                        display: "flex",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: 1,
+                      }}
+                    >
+                      {selectedCustomer ? (
+                        <Chip
+                          icon={<PersonIcon />}
+                          label={`${selectedCustomer.fullName}${
+                            selectedCustomer.document
+                              ? ` — ${selectedCustomer.document}`
+                              : ""
+                          }`}
+                          onDelete={() => setSelectedCustomer(null)}
+                          deleteIcon={<CloseIcon />}
+                        />
+                      ) : (
+                        <CustomerSearchSelect
+                          value={selectedCustomer}
+                          onChange={setSelectedCustomer}
+                          label="Buscar cliente"
+                        />
+                      )}
+                      <Button
+                        startIcon={<PersonAddIcon />}
+                        onClick={() => setOpenCustomerForm(true)}
+                      >
+                        Crear nuevo
+                      </Button>
+                    </Box>
+                  ) : (
                     <TextField
-                      id="seatCount"
-                      type="number"
-                      label="Cantidad de Personas"
-                      error={Boolean(errors.seatCount)}
-                      value={values.seatCount}
-                      onChange={handleChange}
-                      onKeyDown={onlyNumber}
+                      id="customerAnonymous"
+                      label="Nombre del cliente"
+                      name="customerAnonymous"
                       InputLabelProps={{ shrink: true }}
+                      value={values?.customerAnonymous}
+                      error={Boolean(errors.customerAnonymous)}
+                      onChange={handleChange}
                       InputProps={{
                         startAdornment: (
                           <InputAdornment position="start">
-                            <PeopleAltIcon color="primary" />
+                            <PersonIcon color="primary" />
                           </InputAdornment>
                         ),
-                        componentsProps: {
-                          input: { min: 1, max: maxSeatCount },
-                        },
                         readOnly: !canManageCommand,
                       }}
                       disabled={isSubmitting}
-                      helperText={errors.seatCount}
-                      fullWidth={true}
+                      helperText={errors.customerAnonymous}
+                      fullWidth
+                      sx={{ mt: 2 }}
                     />
-                  </Grid>
-                </>
-              )}
+                  )}
+                </Grid>
 
-              <Grid item xs={12} sm={12}>
-                <TextField
-                  label="Estado de la Comanda"
-                  value={command?.commandState.name || "Preparando"}
-                  InputProps={{
-                    readOnly: true,
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SmartScreenIcon color="primary" />
-                      </InputAdornment>
-                    ),
-                  }}
-                  disabled={isSubmitting}
-                  fullWidth={true}
-                />
-              </Grid>
+                <Grid item xs={12} sm={12}>
+                  <TextField
+                    label="Empleado"
+                    defaultValue={employeeName}
+                    InputProps={{
+                      readOnly: true,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <AssignmentIndIcon color="primary" />
+                        </InputAdornment>
+                      ),
+                    }}
+                    disabled={isSubmitting}
+                    fullWidth={true}
+                  />
+                </Grid>
 
-              <Grid hidden={verifyCantSeat} item xs={12} sm={12}>
-                <TextField
-                  id="customerAnonymous"
-                  label="Cliente"
-                  InputLabelProps={{ shrink: true }}
-                  value={values?.customerAnonymous}
-                  error={Boolean(errors.customerAnonymous)}
-                  onChange={handleChange}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <PersonIcon color="primary" />
-                      </InputAdornment>
-                    ),
-                    readOnly: !canManageCommand,
-                  }}
-                  disabled={isSubmitting}
-                  helperText={errors.customerAnonymous}
-                  fullWidth={true}
-                />
-              </Grid>
+                <Grid item xs={12} sm={4}>
+                  <TextField
+                    select
+                    id="discountType"
+                    name="discountType"
+                    label="Tipo de Descuento"
+                    value={values.discountType}
+                    onChange={(e) => {
+                      const newType = e.target.value;
 
-              <Grid item xs={12} sm={12}>
-                <TextField
-                  label="Empleado"
-                  defaultValue={employeeName}
-                  InputProps={{
-                    readOnly: true,
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <AssignmentIndIcon color="primary" />
-                      </InputAdornment>
-                    ),
-                  }}
-                  disabled={isSubmitting}
-                  fullWidth={true}
-                />
-              </Grid>
-
-              <Grid item xs={12} sm={4}>
-                <TextField
-                  select
-                  id="discountType"
-                  name="discountType"
-                  label="Tipo de Descuento"
-                  value={values.discountType}
-                  onChange={(e) => {
-                    const newType = e.target.value;
-
-                    if (newType === "none") {
-                      setValues({
-                        ...values,
-                        discountType: "none",
-                        discount: 0,
-                      });
-                      if (setStateDiscount) {
-                        setStateDiscount({ type: "none", value: 0 });
+                      if (newType === "none") {
+                        setValues({
+                          ...values,
+                          discountType: "none",
+                          discount: 0,
+                        });
+                        if (setStateDiscount) {
+                          setStateDiscount({ type: "none", value: 0 });
+                        }
+                      } else {
+                        setFieldValue("discountType", newType);
+                        if (setStateDiscount) {
+                          setStateDiscount({
+                            type: newType,
+                            value: values.discount || 0,
+                          });
+                        }
                       }
-                    } else {
-                      setFieldValue("discountType", newType);
+                    }}
+                    error={Boolean(errors.discountType)}
+                    helperText={errors.discountType}
+                    InputLabelProps={{ shrink: true }}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <LocalOfferIcon color="primary" />
+                        </InputAdornment>
+                      ),
+                      readOnly: !canManageCommand,
+                    }}
+                    disabled={isSubmitting || totalCalculated <= 0}
+                    fullWidth
+                  >
+                    <MenuItem value="none">Ninguno</MenuItem>
+                    <MenuItem value="amount"> (S/.)</MenuItem>
+                    <MenuItem value="percentage">(%)</MenuItem>
+                  </TextField>
+                </Grid>
+
+                <Grid item xs={12} sm={8}>
+                  <TextField
+                    id="discount"
+                    label="Descuento (valor)"
+                    name="discount"
+                    type="text"
+                    InputLabelProps={{ shrink: true }}
+                    value={values.discount}
+                    onChange={(e) => {
+                      let val = e.target.value;
+
+                      // Mantener solo números y separadores
+                      val = val.replace(/[^0-9.,]/g, "");
+
+                      // Convertir coma → punto para convertirlo a número correctamente
+                      val = val.replace(",", ".");
+
+                      const numericValue = val === "" ? "" : val;
+
+                      setFieldValue("discount", numericValue);
+
                       if (setStateDiscount) {
                         setStateDiscount({
-                          type: newType,
-                          value: values.discount || 0,
+                          type: values.discountType!,
+                          value: Number(numericValue) || 0,
                         });
                       }
+                    }}
+                    onKeyDown={onlyNumber}
+                    onFocus={(event) => event.target.select()}
+                    error={Boolean(errors.discount)}
+                    InputProps={{
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <PriceChangeIcon color="secondary" />
+                        </InputAdornment>
+                      ),
+                      readOnly: !canManageCommand,
+                    }}
+                    disabled={isSubmitting || values.discountType === "none"}
+                    helperText={errors.discount}
+                    fullWidth={true}
+                  />
+                </Grid>
+
+                <Grid item xs={12} sm={12}>
+                  <TextField
+                    label={
+                      values.discountType === "none"
+                        ? "Total"
+                        : "Total con Descuento"
                     }
-                  }}
-                  error={Boolean(errors.discountType)}
-                  helperText={errors.discountType}
-                  InputLabelProps={{ shrink: true }}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <LocalOfferIcon color="primary" />
-                      </InputAdornment>
-                    ),
-                    readOnly: !canManageCommand,
-                  }}
-                  disabled={isSubmitting || totalCalculated <= 0}
-                  fullWidth
-                >
-                  <MenuItem value="none">Ninguno</MenuItem>
-                  <MenuItem value="amount"> (S/.)</MenuItem>
-                  <MenuItem value="percentage">(%)</MenuItem>
-                </TextField>
+                    value={totalCalculated.toFixed(2)}
+                    InputProps={{
+                      readOnly: true,
+                      startAdornment: (
+                        <InputAdornment position="start">
+                          <PriceChangeIcon color="primary" />
+                        </InputAdornment>
+                      ),
+                    }}
+                    disabled={isSubmitting}
+                    fullWidth={true}
+                  />
+                </Grid>
               </Grid>
+            </form>
 
-              <Grid item xs={12} sm={8}>
-                <TextField
-                  id="discount"
-                  label="Descuento (valor)"
-                  name="discount"
-                  type="text"
-                  InputLabelProps={{ shrink: true }}
-                  value={values.discount}
-                  onChange={(e) => {
-                    let val = e.target.value;
-
-                    // Mantener solo números y separadores
-                    val = val.replace(/[^0-9.,]/g, "");
-
-                    // Convertir coma → punto para convertirlo a número correctamente
-                    val = val.replace(",", ".");
-
-                    const numericValue = val === "" ? "" : val;
-
-                    setFieldValue("discount", numericValue);
-
-                    if (setStateDiscount) {
-                      setStateDiscount({
-                        type: values.discountType!,
-                        value: Number(numericValue) || 0,
-                      });
-                    }
-                  }}
-                  onKeyDown={onlyNumber}
-                  onFocus={(event) => event.target.select()}
-                  error={Boolean(errors.discount)}
-                  InputProps={{
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <PriceChangeIcon color="secondary" />
-                      </InputAdornment>
-                    ),
-                    readOnly: !canManageCommand,
-                  }}
-                  disabled={isSubmitting || values.discountType === "none"}
-                  helperText={errors.discount}
-                  fullWidth={true}
-                />
-              </Grid>
-
-              <Grid item xs={12} sm={12}>
-                <TextField
-                  label={
-                    values.discountType === "none"
-                      ? "Total"
-                      : "Total con Descuento"
-                  }
-                  value={totalCalculated.toFixed(2)}
-                  InputProps={{
-                    readOnly: true,
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <PriceChangeIcon color="primary" />
-                      </InputAdornment>
-                    ),
-                  }}
-                  disabled={isSubmitting}
-                  fullWidth={true}
-                />
-              </Grid>
-            </Grid>
-          </form>
+            {/* Diálogo de alta de cliente. Vive como hermano del <form>
+                (no dentro del form DOM gracias al portal de MUI Dialog)
+                para no contaminar los valores de Formik mientras se carga
+                un cliente nuevo. Al confirmar, el cliente creado se
+                selecciona automáticamente y el useEffect superior
+                sincroniza Formik. */}
+            <CustomerAddForm
+              open={openCustomerForm}
+              closeDialog={() => setOpenCustomerForm(false)}
+              onCustomerCreated={(c) => {
+                setSelectedCustomer(c);
+                setOpenCustomerForm(false);
+              }}
+            />
+          </>
         );
       }}
     </Formik>
