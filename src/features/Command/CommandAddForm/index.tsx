@@ -30,13 +30,17 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
 import Typography from "@mui/material/Typography";
+import Avatar from "@mui/material/Avatar";
+import Paper from "@mui/material/Paper";
 import CloseIcon from "@mui/icons-material/Close";
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
+import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import { MenuItem } from "@mui/material";
 import DiscountType from "@/enum/DiscountType";
 import { ICustomerGet } from "@/interfaces";
 import CustomerSearchSelect from "@/features/Customer/CustomerSearchSelect";
 import CustomerAddForm from "@/features/Customer/CustomerAddForm";
+import CustomerPurchaseHistoryDialog from "@/features/Customer/CustomerPurchaseHistoryDialog";
 
 interface CommandAddProps {
   table?: ITableGet | null;
@@ -82,12 +86,23 @@ const CommandAddForm: React.FC<CommandAddProps> = ({
   // solo gobierna qué bloque mostrar (registrado vs. anónimo) y mantiene
   // la referencia del cliente seleccionado para sincronizarlo con Formik.
   const [customerMode, setCustomerMode] = useState<"registered" | "anonymous">(
-    "anonymous"
+    command?.customer ? "registered" : "anonymous"
   );
   const [selectedCustomer, setSelectedCustomer] = useState<ICustomerGet | null>(
-    null
+    command?.customer ?? null
   );
   const [openCustomerForm, setOpenCustomerForm] = useState(false);
+  const [openHistoryDialog, setOpenHistoryDialog] = useState(false);
+
+  // Sincroniza cuando la comanda llega asíncronamente
+  useEffect(() => {
+    if (command?.customer) {
+      setSelectedCustomer(command.customer);
+      setCustomerMode("registered");
+    } else if (command?.customerAnonymous) {
+      setCustomerMode("anonymous");
+    }
+  }, [command]);
 
   // Sincroniza Formik con el modo y la selección local.
   // Garantiza la regla "nunca ambos, nunca ninguno":
@@ -291,86 +306,214 @@ const CommandAddForm: React.FC<CommandAddProps> = ({
                   />
                 </Grid>
 
-                <Grid hidden={verifyCantSeat} item xs={12} sm={12}>
-                  <Typography variant="subtitle1" gutterBottom>
-                    Cliente
-                  </Typography>
-                  <RadioGroup
-                    row
-                    value={customerMode}
-                    onChange={handleCustomerModeChange}
+                <Grid item xs={12} sm={12}>
+                  <Paper
+                    variant="outlined"
+                    sx={{
+                      p: 2,
+                      borderRadius: 2,
+                      borderColor: "divider",
+                      backgroundColor: (theme) =>
+                        theme.palette.mode === "dark"
+                          ? "rgba(255, 255, 255, 0.03)"
+                          : "rgba(0, 0, 0, 0.015)",
+                    }}
                   >
-                    <FormControlLabel
-                      value="registered"
-                      control={<Radio />}
-                      label="Cliente registrado"
-                    />
-                    <FormControlLabel
-                      value="anonymous"
-                      control={<Radio />}
-                      label="Cliente anónimo"
-                    />
-                  </RadioGroup>
-
-                  {customerMode === "registered" ? (
                     <Box
                       sx={{
-                        mt: 2,
                         display: "flex",
-                        flexDirection: "row",
                         alignItems: "center",
+                        justifyContent: "space-between",
                         flexWrap: "wrap",
                         gap: 1,
+                        mb: 1.5,
                       }}
                     >
-                      {selectedCustomer ? (
-                        <Chip
-                          icon={<PersonIcon />}
-                          label={`${selectedCustomer.fullName}${
-                            selectedCustomer.document
-                              ? ` — ${selectedCustomer.document}`
-                              : ""
-                          }`}
-                          onDelete={() => setSelectedCustomer(null)}
-                          deleteIcon={<CloseIcon />}
-                        />
-                      ) : (
-                        <CustomerSearchSelect
-                          value={selectedCustomer}
-                          onChange={setSelectedCustomer}
-                          label="Buscar cliente"
-                        />
-                      )}
-                      <Button
-                        startIcon={<PersonAddIcon />}
-                        onClick={() => setOpenCustomerForm(true)}
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                        <PersonIcon color="primary" fontSize="small" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+                          Datos del Cliente
+                        </Typography>
+                      </Box>
+                      <RadioGroup
+                        row
+                        value={customerMode}
+                        onChange={handleCustomerModeChange}
+                        sx={{ ml: "auto" }}
                       >
-                        Crear nuevo
-                      </Button>
+                        <FormControlLabel
+                          value="registered"
+                          control={<Radio size="small" />}
+                          label={
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                fontWeight: customerMode === "registered" ? 600 : 400,
+                              }}
+                            >
+                              Registrado
+                            </Typography>
+                          }
+                        />
+                        <FormControlLabel
+                          value="anonymous"
+                          control={<Radio size="small" />}
+                          label={
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                fontWeight: customerMode === "anonymous" ? 600 : 400,
+                              }}
+                            >
+                              Anónimo
+                            </Typography>
+                          }
+                        />
+                      </RadioGroup>
                     </Box>
-                  ) : (
-                    <TextField
-                      id="customerAnonymous"
-                      label="Nombre del cliente"
-                      name="customerAnonymous"
-                      InputLabelProps={{ shrink: true }}
-                      value={values?.customerAnonymous}
-                      error={Boolean(errors.customerAnonymous)}
-                      onChange={handleChange}
-                      InputProps={{
-                        startAdornment: (
-                          <InputAdornment position="start">
-                            <PersonIcon color="primary" />
-                          </InputAdornment>
-                        ),
-                        readOnly: !canManageCommand,
-                      }}
-                      disabled={isSubmitting}
-                      helperText={errors.customerAnonymous}
-                      fullWidth
-                      sx={{ mt: 2 }}
-                    />
-                  )}
+
+                    {customerMode === "registered" ? (
+                      selectedCustomer ? (
+                        <Paper
+                          elevation={0}
+                          sx={{
+                            p: 1.5,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            flexWrap: "wrap",
+                            gap: 1.5,
+                            borderRadius: 1.5,
+                            border: "1px solid",
+                            borderColor: "primary.light",
+                            backgroundColor: (theme) =>
+                              theme.palette.mode === "dark"
+                                ? "rgba(25, 118, 210, 0.12)"
+                                : "rgba(25, 118, 210, 0.05)",
+                          }}
+                        >
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+                            <Avatar
+                              sx={{
+                                bgcolor: "primary.main",
+                                width: 40,
+                                height: 40,
+                                boxShadow: 1,
+                              }}
+                            >
+                              <PersonIcon />
+                            </Avatar>
+                            <Box>
+                              <Typography
+                                variant="subtitle2"
+                                sx={{ fontWeight: 700, color: "text.primary" }}
+                              >
+                                {selectedCustomer.fullName}
+                              </Typography>
+                              <Typography
+                                variant="caption"
+                                sx={{ color: "text.secondary", display: "block" }}
+                              >
+                                {selectedCustomer.document
+                                  ? `${
+                                      selectedCustomer.documentType?.name ||
+                                      "Documento"
+                                    }: ${selectedCustomer.document}`
+                                  : "Sin documento"}
+                                {selectedCustomer.phone
+                                  ? ` • Tel: ${selectedCustomer.phone}`
+                                  : ""}
+                              </Typography>
+                            </Box>
+                          </Box>
+                          <Box sx={{ display: "flex", gap: 1 }}>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              color="info"
+                              startIcon={<ReceiptLongIcon fontSize="small" />}
+                              onClick={() => setOpenHistoryDialog(true)}
+                              sx={{
+                                borderRadius: 1.5,
+                                textTransform: "none",
+                                fontWeight: 600,
+                              }}
+                            >
+                              Historial
+                            </Button>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              color="error"
+                              startIcon={<CloseIcon fontSize="small" />}
+                              onClick={() => setSelectedCustomer(null)}
+                              disabled={!canManageCommand || isSubmitting}
+                              sx={{ borderRadius: 1.5, textTransform: "none" }}
+                            >
+                              Quitar
+                            </Button>
+                          </Box>
+                        </Paper>
+                      ) : (
+                        <Grid container spacing={1.5} alignItems="center">
+                          <Grid item xs={12} sm={8} md={8.5}>
+                            <CustomerSearchSelect
+                              value={selectedCustomer}
+                              onChange={setSelectedCustomer}
+                              label="Buscar cliente (nombre o documento)"
+                              placeholder="Escribe al menos 2 caracteres..."
+                              fullWidth
+                              disabled={!canManageCommand || isSubmitting}
+                            />
+                          </Grid>
+                          <Grid item xs={12} sm={4} md={3.5}>
+                            <Button
+                              variant="contained"
+                              color="primary"
+                              fullWidth
+                              startIcon={<PersonAddIcon />}
+                              onClick={() => setOpenCustomerForm(true)}
+                              disabled={!canManageCommand || isSubmitting}
+                              sx={{
+                                height: 53,
+                                borderRadius: 1.5,
+                                textTransform: "none",
+                                fontWeight: 600,
+                              }}
+                            >
+                              Nuevo Cliente
+                            </Button>
+                          </Grid>
+                        </Grid>
+                      )
+                    ) : (
+                      <TextField
+                        id="customerAnonymous"
+                        label="Nombre del cliente"
+                        name="customerAnonymous"
+                        placeholder="Ej. Consumidor Final / Cliente Mesa"
+                        InputLabelProps={{ shrink: true }}
+                        value={values?.customerAnonymous || ""}
+                        error={Boolean(errors.customerAnonymous)}
+                        onChange={handleChange}
+                        InputProps={{
+                          startAdornment: (
+                            <InputAdornment position="start">
+                              <PersonIcon color="primary" />
+                            </InputAdornment>
+                          ),
+                          readOnly: !canManageCommand,
+                        }}
+                        disabled={isSubmitting}
+                        helperText={
+                          errors.customerAnonymous ||
+                          "Identificador en texto libre para este pedido"
+                        }
+                        fullWidth
+                        size="medium"
+                      />
+                    )}
+                  </Paper>
                 </Grid>
 
                 <Grid item xs={12} sm={12}>
@@ -520,6 +663,13 @@ const CommandAddForm: React.FC<CommandAddProps> = ({
                 setSelectedCustomer(c);
                 setOpenCustomerForm(false);
               }}
+            />
+
+            {/* Modal de Historial de Compras y KPIs del cliente */}
+            <CustomerPurchaseHistoryDialog
+              open={openHistoryDialog}
+              onClose={() => setOpenHistoryDialog(false)}
+              customer={selectedCustomer}
             />
           </>
         );

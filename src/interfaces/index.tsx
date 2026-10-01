@@ -21,4 +21,5 @@ export * from "./ITable";
 export * from "./IUser";
 export * from "./IReceiptReport";
 export * from "./IReceiptType";
+export * from "./ICustomerPurchaseHistory";
 export type { default as UserRoles } from "./UserRoles";

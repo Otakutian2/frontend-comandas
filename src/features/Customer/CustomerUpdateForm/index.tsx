@@ -110,11 +110,16 @@ const CustomerUpdateForm: React.FC<ICustomerUpdateFormProps> = ({
                 }
                 closeDialog();
               } catch (err) {
-                const error = err as AxiosError<{ message?: string }>;
-                const msg =
-                  error.response?.data?.message ??
-                  "No se pudo actualizar el cliente";
-                setMessageError(msg);
+                const error = err as AxiosError<{
+                  message?: string;
+                  errors?: Record<string, string[]>;
+                }>;
+                const apiErrors = error.response?.data?.errors;
+                let msg = error.response?.data?.message;
+                if (!msg && apiErrors) {
+                  msg = Object.values(apiErrors).flat().join(". ");
+                }
+                setMessageError(msg ?? "No se pudo actualizar el cliente");
               } finally {
                 setSubmitting(false);
               }

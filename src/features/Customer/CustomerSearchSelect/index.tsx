@@ -7,6 +7,8 @@ import { searchCustomers } from "@/services/Customer";
 import { ICustomerGet } from "@/interfaces";
 import { ICustomerSearchResult } from "@/interfaces/ICustomerSearchResult";
 
+import { SxProps, Theme } from "@mui/material/styles";
+
 // ComboBox con búsqueda server-side y debounce.
 // Diseñado para flujos donde el usuario tipea el nombre del cliente y la
 // lista de opciones se obtiene del backend a medida (ej. CommandAddForm).
@@ -14,10 +16,14 @@ interface ICustomerSearchSelectProps {
   value: ICustomerGet | null;
   onChange: (customer: ICustomerGet | null) => void;
   label?: string;
+  placeholder?: string;
   required?: boolean;
   disabled?: boolean;
   error?: boolean;
   helperText?: string;
+  fullWidth?: boolean;
+  size?: "small" | "medium";
+  sx?: SxProps<Theme>;
 }
 
 const DEBOUNCE_MS = 300;
@@ -28,10 +34,14 @@ const CustomerSearchSelect: React.FC<ICustomerSearchSelectProps> = ({
   value,
   onChange,
   label = "Buscar cliente",
+  placeholder,
   required = false,
   disabled = false,
   error = false,
   helperText,
+  fullWidth = true,
+  size = "medium",
+  sx,
 }) => {
   const [input, setInput] = useState("");
   const [options, setOptions] = useState<ICustomerGet[]>([]);
@@ -79,6 +89,9 @@ const CustomerSearchSelect: React.FC<ICustomerSearchSelectProps> = ({
       inputValue={input}
       onInputChange={(_e, newInput) => setInput(newInput)}
       options={options}
+      fullWidth={fullWidth}
+      size={size}
+      sx={sx}
       getOptionLabel={(opt) =>
         typeof opt === "string" ? opt : opt.fullName ?? ""
       }
@@ -101,9 +114,12 @@ const CustomerSearchSelect: React.FC<ICustomerSearchSelectProps> = ({
         <TextField
           {...params}
           label={label}
+          placeholder={placeholder}
           required={required}
           error={error}
           helperText={helperText}
+          fullWidth={fullWidth}
+          size={size}
           InputProps={{
             ...params.InputProps,
             endAdornment: (

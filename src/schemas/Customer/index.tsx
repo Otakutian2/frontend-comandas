@@ -21,9 +21,12 @@ export const customerCreateSchema: Yup.ObjectSchema<ICustomerPrincipal> =
       .optional(),
     email: Yup.string()
       .max(150, "El email no puede exceder 150 caracteres")
-      .email("El formato del email no es válido")
       .nullable()
-      .optional(),
+      .optional()
+      .test("is-valid-email", "El formato del email no es válido", (val) => {
+        if (!val || val.trim() === "") return true;
+        return /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(val.trim());
+      }),
     addresses: Yup.array()
       .of(
         Yup.object({

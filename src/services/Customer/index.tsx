@@ -12,6 +12,10 @@ import {
 import { ICustomerAddressGet } from "@/interfaces/ICustomerAddress";
 import { ICustomerDocumentTypeGet } from "@/interfaces/ICustomerDocumentType";
 import { ICustomerSearchResult } from "@/interfaces/ICustomerSearchResult";
+import {
+  ICustomerPurchaseHistory,
+  ICustomerPurchaseHistoryFilters,
+} from "@/interfaces/ICustomerPurchaseHistory";
 
 // Base path para el módulo de clientes (prefijo `api/` se omite porque
 // AxiosServices ya lo resuelve contra el baseURL del backend).
@@ -63,13 +67,28 @@ export const searchCustomers = async (params: {
   );
 };
 
+// Sanitiza campos opcionales: convierte strings vacías o solo espacios a null
+// para que validaciones del backend como [EmailAddress] no fallen con "".
+const sanitizeCustomerDto = <T extends ICustomerCreate | ICustomerUpdate>(
+  dto: T
+): T => {
+  return {
+    ...dto,
+    fullName: dto.fullName?.trim() || "",
+    document: dto.document?.trim() ? dto.document.trim() : null,
+    phone: dto.phone?.trim() ? dto.phone.trim() : null,
+    email: dto.email?.trim() ? dto.email.trim() : null,
+    documentTypeId: dto.documentTypeId ? dto.documentTypeId : null,
+  };
+};
+
 // Crea un cliente desde el DTO plano (no desde la entidad legacy).
 export const createCustomer = async (
   dto: ICustomerCreate
 ): Promise<ICustomerGet> => {
   return createObject<ICustomerGet, ICustomerCreate>(
     `${BASE}/from-dto`,
-    dto
+    sanitizeCustomerDto(dto)
   );
 };
 
@@ -80,7 +99,7 @@ export const updateCustomer = async (
 ): Promise<ICustomerGet> => {
   return updateObject<ICustomerGet, ICustomerUpdate>(
     `${BASE}/${id}`,
-    dto
+    sanitizeCustomerDto(dto)
   );
 };
 
@@ -119,4 +138,22 @@ export const setCustomerAddressPrimary = async (
     `${BASE}/${customerId}/addresses/${addressId}/primary`,
     null as any
   );
+};
+
+// Obtiene el historial de compras y métricas (KPIs) del cliente.
+export const getCustomerPurchaseHistory = async (
+  customerId: number,
+  filters?: ICustomerPurchaseHistoryFilters
+): Promise<ICustomerPurchaseHistory> => {
+  const query = new URLSearchParams();
+  if (filters?.startDate) query.set("startDate", filters.startDate);
+  if (filters?.endDate) query.set("endDate", filters.endDate);
+  if (filters?.receiptTypeId) {
+    query.set("receiptTypeId", String(filters.receiptTypeId));
+  }
+  const queryString = query.toString();
+  const url = `${BASE}/${customerId}/purchase-history${
+    queryString ? `?${queryString}` : ""
+  }`;
+  return getObject<ICustomerPurchaseHistory>(url);
 };
