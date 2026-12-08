@@ -59,4 +59,23 @@ interface ISalesDataPerDate {
   soldExtras: IExtraSoldData[];
 }
 
-export type { IReceiptReportGet, ISalesDataPerDate };
+// Fila liviana del listado paginado (GET api/receipt/paged).
+interface IReceiptListItem {
+  id: number;
+  commandId: number;
+  createdAt: string;
+  totalPrice: number;
+  customerFullName: string;
+  waiterFullName: string;
+  receiptTypeName: string;
+  cashId: number;
+}
+
+interface IReceiptListPage {
+  items: IReceiptListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export type { IReceiptReportGet, ISalesDataPerDate, IReceiptListItem, IReceiptListPage };

@@ -10,6 +10,7 @@ import AccessTimeFilledOutlinedIcon from "@mui/icons-material/AccessTimeFilledOu
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import RamenDiningIcon from "@mui/icons-material/RamenDining";
 import PersonIcon from "@mui/icons-material/Person";
+import LocationOnIcon from "@mui/icons-material/LocationOn";
 import dayjs from "dayjs";
 import { ITableWithCommand, TableState } from "@/interfaces/ITable";
 import { styled } from "@mui/material";
@@ -150,6 +151,26 @@ const TableCard: React.FC<TableCardProps> = ({
                 {command.customerAnonymous}
               </Typography>
             )}
+            <Box
+              sx={{ display: "flex", alignItems: "flex-start", gap: 0.5, mt: 0.5, maxWidth: "100%" }}
+              title={command?.deliveryAddress || "Recojo en local"}
+            >
+              <LocationOnIcon fontSize="small" sx={{ mt: "2px", flexShrink: 0 }} />
+              <Typography
+                sx={{
+                  fontSize: "0.85rem",
+                  fontWeight: 600,
+                  textAlign: "center",
+                  display: "-webkit-box",
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: "vertical",
+                  overflow: "hidden",
+                  wordBreak: "break-word",
+                }}
+              >
+                {command?.deliveryAddress || "Recojo en local"}
+              </Typography>
+            </Box>
           </Box>
         ) : (
           <Typography>{table.state}</Typography>

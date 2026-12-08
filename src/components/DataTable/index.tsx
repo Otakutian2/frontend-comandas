@@ -3,6 +3,7 @@ import { MutableRefObject } from "react";
 import {
   DataGrid,
   GridColDef,
+  GridPaginationModel,
   GridRowIdGetter,
   GridValidRowModel,
   GridToolbar,
@@ -18,6 +19,13 @@ interface IDataTableProps<T> {
   apiRef?: MutableRefObject<GridApiCommunity>;
   height?: number | string;
   toolbar?: boolean;
+  // Paginación del lado del servidor (opcional). Si se pasa `rowCount`, la grilla
+  // muestra solo las filas recibidas y pide cada página con onPaginationModelChange.
+  rowCount?: number;
+  paginationModel?: GridPaginationModel;
+  onPaginationModelChange?: (model: GridPaginationModel) => void;
+  pageSizeOptions?: number[];
+  loading?: boolean;
 }
 
 const DataGridStyleCustom = styled(DataGrid)(({ theme }) => ({
@@ -51,7 +59,13 @@ const DataTable = <T,>({
   apiRef,
   toolbar = true,
   height = "522px",
+  rowCount,
+  paginationModel,
+  onPaginationModelChange,
+  pageSizeOptions,
+  loading,
 }: IDataTableProps<T>) => {
+  const serverPagination = rowCount !== undefined;
   const toolbarProps = toolbar
     ? {
         slots: { toolbar: GridToolbar },
@@ -77,16 +91,26 @@ const DataTable = <T,>({
           rows={(rows || []) as GridValidRowModel[]}
           columns={columns}
           rowHeight={rowHeight || 75}
-          initialState={{
-            pagination: {
-              paginationModel: {
-                pageSize: 5,
-              },
-            },
-          }}
+          {...(serverPagination
+            ? {
+                paginationMode: "server" as const,
+                rowCount,
+                paginationModel,
+                onPaginationModelChange,
+              }
+            : {
+                initialState: {
+                  pagination: {
+                    paginationModel: {
+                      pageSize: 5,
+                    },
+                  },
+                },
+              })}
+          loading={loading}
           getRowId={getRowId}
           disableRowSelectionOnClick
-          pageSizeOptions={[5]}
+          pageSizeOptions={pageSizeOptions ?? [5]}
         />
       </Box>
     </>

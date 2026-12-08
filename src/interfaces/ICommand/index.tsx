@@ -1,4 +1,5 @@
 import DiscountType from "@/enum/DiscountType";
+import { ICustomerGet } from "../ICustomer";
 import { ICommandStateGet } from "../ICommandState";
 import { IDishGet } from "../IDish";
 import { IEmployeeGet } from "../IEmployee";
@@ -9,6 +10,11 @@ import { ITableGet } from "../ITable";
 interface ICommandPrincipal {
   seatCount?: number;
   customerAnonymous?: string | null;
+  customerId?: number | null;
+  /** Pedido para llevar: dirección registrada del cliente (null = recojo en local). */
+  customerAddressId?: number | null;
+  /** Copia guardada de la dirección (respuesta) o texto libre para cliente anónimo (petición). */
+  deliveryAddress?: string | null;
   discountType?: DiscountType;
   discount?: number | null;
 }
@@ -29,6 +35,7 @@ interface ICommandGet extends ICommandPrincipal {
   tableRestaurant: ITableGet;
   commandState: ICommandStateGet;
   employee: IEmployeeGet;
+  customer?: ICustomerGet | null;
   commandDetailsCollection: ICommandDetailsGet[];
 }
 
@@ -40,6 +47,8 @@ interface ICommandForTable {
   employee: IEmployeeGet;
   quantityOfDish: number;
   customerAnonymous?: string | null;
+  /** Dirección de entrega guardada (null/vacía en pedido para llevar = recojo en local). */
+  deliveryAddress?: string | null;
 }
 
 interface ICommandDetailsPrincipal {

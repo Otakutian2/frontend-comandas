@@ -1,4 +1,4 @@
-import { IReceiptReportGet } from "@/interfaces/IReceiptReport";
+import { IReceiptListItem } from "@/interfaces/IReceiptReport";
 import InsertDriveFile from "@mui/icons-material/InsertDriveFile";
 import ConfirmationNumberIcon from '@mui/icons-material/ConfirmationNumber';
 import Box from "@mui/material/Box";
@@ -7,6 +7,7 @@ import Swal from "sweetalert2";
 import {
   GridActionsCellItem,
   GridColDef,
+  GridPaginationModel,
   GridRowParams,
   GridValueGetterParams,
   GridValueFormatterParams,
@@ -19,10 +20,22 @@ import { AxiosError } from "axios";
 import { useState } from "react";
 
 interface IReceiptReportTableProps {
-  data: IReceiptReportGet[];
+  data: IReceiptListItem[];
+  rowCount: number;
+  paginationModel: GridPaginationModel;
+  onPaginationModelChange: (model: GridPaginationModel) => void;
+  pageSizeOptions: number[];
+  loading?: boolean;
 }
 
-const ReceiptReportTable = ({ data }: IReceiptReportTableProps) => {
+const ReceiptReportTable = ({
+  data,
+  rowCount,
+  paginationModel,
+  onPaginationModelChange,
+  pageSizeOptions,
+  loading: loadingRows,
+}: IReceiptReportTableProps) => {
 
   const [loading, setLoading] = useState<boolean>(false);
 
@@ -38,16 +51,18 @@ const ReceiptReportTable = ({ data }: IReceiptReportTableProps) => {
       headerName: "Cliente",
       minWidth: 250,
       flex: 2,
-      valueGetter: (params: GridValueGetterParams<IReceiptReportGet>) =>
-        `${params.row.customer.firstName} ${params.row.customer.lastName}`,
+      sortable: false,
+      valueGetter: (params: GridValueGetterParams<IReceiptListItem>) =>
+        params.row.customerFullName,
     },
     {
       field: "waiterFullName",
       headerName: "Mesero",
       minWidth: 250,
       flex: 2,
-      valueGetter: (params: GridValueGetterParams<IReceiptReportGet>) =>
-        `${params.row.command.employee.firstName} ${params.row.command.employee.lastName}`,
+      sortable: false,
+      valueGetter: (params: GridValueGetterParams<IReceiptListItem>) =>
+        params.row.waiterFullName,
     },
     {
       field: "createdAt",
@@ -55,8 +70,8 @@ const ReceiptReportTable = ({ data }: IReceiptReportTableProps) => {
       type: "dateTime",
       minWidth: 160,
       flex: 1,
-      sortingOrder : ["desc"],
-      valueGetter: (params: GridValueGetterParams<IReceiptReportGet>) =>
+      sortable: false,
+      valueGetter: (params: GridValueGetterParams<IReceiptListItem>) =>
         dayjs(params.row.createdAt).toDate(),
     },
     {
@@ -64,8 +79,9 @@ const ReceiptReportTable = ({ data }: IReceiptReportTableProps) => {
       headerName: "Tipo de Comprobante",
       minWidth: 160,
       flex: 1,
-      valueGetter: (params: GridValueGetterParams<IReceiptReportGet>) =>
-        params.row.receiptType.name,
+      sortable: false,
+      valueGetter: (params: GridValueGetterParams<IReceiptListItem>) =>
+        params.row.receiptTypeName,
     },
 
     {
@@ -73,8 +89,9 @@ const ReceiptReportTable = ({ data }: IReceiptReportTableProps) => {
       headerName: "Caja",
       minWidth: 100,
       flex: 1,
-      valueGetter: (params: GridValueGetterParams<IReceiptReportGet>) =>
-        params.row.cash.id,
+      sortable: false,
+      valueGetter: (params: GridValueGetterParams<IReceiptListItem>) =>
+        params.row.cashId,
     },
     {
       field: "totalPrice",
@@ -94,11 +111,10 @@ const ReceiptReportTable = ({ data }: IReceiptReportTableProps) => {
       headerName: "Acciones",
       minWidth: 300,
       flex: 1,
-      getActions: (receiptReport: GridRowParams<IReceiptReportGet>) => {
+      getActions: (receiptReport: GridRowParams<IReceiptListItem>) => {
         return [
-           <> 
             <GridActionsCellItem
-              key={receiptReport.row.id}
+              key={`pdf-${receiptReport.row.id}`}
               icon={
                 <>
                   <Box
@@ -147,9 +163,9 @@ const ReceiptReportTable = ({ data }: IReceiptReportTableProps) => {
                   );
                 }
               }}
-            />
+            />,
             <GridActionsCellItem
-              key={receiptReport.row.id+1}
+              key={`ticket-${receiptReport.row.id}`}
               icon={
                 <Box
                 sx={{
@@ -170,11 +186,9 @@ const ReceiptReportTable = ({ data }: IReceiptReportTableProps) => {
               color="primary"
               disabled={loading}
               onClick={async () => {
-                generateTicket(receiptReport.row.command.id);
+                generateTicket(receiptReport.row.commandId);
               }}
-            />
-           </>
-          
+            />,
         ];
       },
     },
@@ -222,7 +236,15 @@ const ReceiptReportTable = ({ data }: IReceiptReportTableProps) => {
   }
   return (
     <>
-      <DataTable columns={columns}  rows={data}  />
+      <DataTable
+        columns={columns}
+        rows={data}
+        rowCount={rowCount}
+        paginationModel={paginationModel}
+        onPaginationModelChange={onPaginationModelChange}
+        pageSizeOptions={pageSizeOptions}
+        loading={loadingRows}
+      />
     </>
   );
 };

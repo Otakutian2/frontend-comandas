@@ -401,14 +401,36 @@ const CommandDetailsSectionContent = ({
     }
   };
 
+  // Dirección de entrega (solo pedidos para llevar; el backend la ignora si hay mesa):
+  // cliente registrado → customerAddressId (null = recojo en local);
+  // cliente anónimo → texto libre en deliveryAddress.
+  const deliveryFields = (customerId: number | null) => {
+    const values = formikRef.current?.values;
+    const text = values?.deliveryAddress?.trim() || null;
+    return customerId != null
+      ? { customerAddressId: values?.customerAddressId ?? null, deliveryAddress: null }
+      : { customerAddressId: null, deliveryAddress: text };
+  };
+
   const createCommand = async (
     commandDetailsCollectionCreate: ICommandDetailsCreate[]
   ) => {
+    // Regla "nunca ambos, nunca ninguno": si hay cliente registrado se envía
+    // customerId y se fuerza customerAnonymous a null; si no, se envía el
+    // customerAnonymous tipeado (o null) y customerId queda en null.
+    const customerId = formikRef.current?.values.customerId ?? null;
+    const customerAnonymous =
+      customerId != null
+        ? null
+        : formikRef.current?.values.customerAnonymous ?? null;
+
     const command: ICommandCreate = {
       tableRestaurantId: tableId,
       seatCount: formikRef.current?.values.seatCount,
       commandDetailsCollection: commandDetailsCollectionCreate,
-      customerAnonymous: formikRef.current?.values.customerAnonymous,
+      customerId,
+      customerAnonymous,
+      ...deliveryFields(customerId),
       discountType: formikRef.current?.values.discountType,
       discount: formikRef.current?.values.discount,
     };
@@ -436,10 +458,19 @@ const CommandDetailsSectionContent = ({
   const updateCommand = async (
     commandDetailsCollectionCreate: ICommandDetailsCreate[]
   ) => {
+    // Regla "nunca ambos, nunca ninguno" — ver createCommand.
+    const customerId = formikRef.current?.values.customerId ?? null;
+    const customerAnonymous =
+      customerId != null
+        ? null
+        : formikRef.current?.values.customerAnonymous ?? null;
+
     const command: ICommandUpdate = {
       seatCount: formikRef.current?.values.seatCount,
       commandDetailsCollection: commandDetailsCollectionCreate,
-      customerAnonymous: formikRef.current?.values.customerAnonymous ?? null,
+      customerId,
+      customerAnonymous: customerAnonymous ?? null,
+      ...deliveryFields(customerId),
       discountType: formikRef.current?.values.discountType,
       discount: formikRef.current?.values.discount,
     };
@@ -856,6 +887,7 @@ const CommandDetailsSectionContent = ({
           {canGenerateReceipt && (
             <ReceiptSection
               commandId={command?.id}
+              commandCustomer={command?.customer ?? null}
               open={openReceiptForm}
               close={closeReceiptFormDialog}
               commandDetailsCollection={commandDetailsCollection}

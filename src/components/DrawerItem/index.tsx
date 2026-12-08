@@ -6,6 +6,7 @@ import Restaurant from "@mui/icons-material/Restaurant";
 import Payments from "@mui/icons-material/Payments";
 import TableRestaurant from "@mui/icons-material/TableRestaurant";
 import Storefront from "@mui/icons-material/Storefront";
+import Person from "@mui/icons-material/Person";
 import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import PointOfSale from "@mui/icons-material/PointOfSale";
 import List from "@mui/material/List";
@@ -63,6 +64,11 @@ const settingsItems: IMenuItemsWithSubItemsProps[] = [
         href: "/settings/cash",
         text: "Cajas",
         Icon: PointOfSale,
+      },
+      {
+        href: "/settings/customer",
+        text: "Clientes",
+        Icon: Person,
       },
     ],
   },
