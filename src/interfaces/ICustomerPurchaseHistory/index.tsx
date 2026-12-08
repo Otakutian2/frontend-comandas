@@ -4,6 +4,9 @@ export interface ICustomerPurchaseStats {
   averageTicket: number;
   favoriteDishName: string | null;
   favoriteDishCount: number;
+  totalDiscount: number;
+  discountedPurchases: number;
+  firstPurchaseDate: string | null;
   lastPurchaseDate: string | null;
 }
 
@@ -29,6 +32,9 @@ export interface ICustomerPurchaseItem {
   createdAt: string;
   totalPrice: number;
   discount: number;
+  /** Comanda sin mesa (para llevar) y su dirección de entrega (null = recojo en local). */
+  isTakeaway: boolean;
+  deliveryAddress: string | null;
   paymentMethods: string[];
   dishes: ICustomerPurchaseDishItem[];
 }
@@ -37,11 +43,18 @@ export interface ICustomerPurchaseHistory {
   customerId: number;
   customerFullName: string;
   stats: ICustomerPurchaseStats;
+  /** KPIs de todo el historial del cliente (sin filtros). */
+  lifetimeStats: ICustomerPurchaseStats;
   purchases: ICustomerPurchaseItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
 }
 
 export interface ICustomerPurchaseHistoryFilters {
   startDate?: string;
   endDate?: string;
   receiptTypeId?: number;
+  page?: number;
+  pageSize?: number;
 }

@@ -401,6 +401,17 @@ const CommandDetailsSectionContent = ({
     }
   };
 
+  // Dirección de entrega (solo pedidos para llevar; el backend la ignora si hay mesa):
+  // cliente registrado → customerAddressId (null = recojo en local);
+  // cliente anónimo → texto libre en deliveryAddress.
+  const deliveryFields = (customerId: number | null) => {
+    const values = formikRef.current?.values;
+    const text = values?.deliveryAddress?.trim() || null;
+    return customerId != null
+      ? { customerAddressId: values?.customerAddressId ?? null, deliveryAddress: null }
+      : { customerAddressId: null, deliveryAddress: text };
+  };
+
   const createCommand = async (
     commandDetailsCollectionCreate: ICommandDetailsCreate[]
   ) => {
@@ -419,6 +430,7 @@ const CommandDetailsSectionContent = ({
       commandDetailsCollection: commandDetailsCollectionCreate,
       customerId,
       customerAnonymous,
+      ...deliveryFields(customerId),
       discountType: formikRef.current?.values.discountType,
       discount: formikRef.current?.values.discount,
     };
@@ -458,6 +470,7 @@ const CommandDetailsSectionContent = ({
       commandDetailsCollection: commandDetailsCollectionCreate,
       customerId,
       customerAnonymous: customerAnonymous ?? null,
+      ...deliveryFields(customerId),
       discountType: formikRef.current?.values.discountType,
       discount: formikRef.current?.values.discount,
     };
@@ -874,6 +887,7 @@ const CommandDetailsSectionContent = ({
           {canGenerateReceipt && (
             <ReceiptSection
               commandId={command?.id}
+              commandCustomer={command?.customer ?? null}
               open={openReceiptForm}
               close={closeReceiptFormDialog}
               commandDetailsCollection={commandDetailsCollection}

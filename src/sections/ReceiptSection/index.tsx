@@ -45,6 +45,7 @@ import { showErrorMessage, showSuccessMessage } from "@/lib";
 import { APP_ROUTES } from "@/routes";
 import DiscountType from "@/enum/DiscountType";
 import { ICommandDetailsGet } from "@/interfaces/ICommand";
+import { ICustomerGet } from "@/interfaces";
 import { IPaymentMethodGet } from "@/interfaces/IPaymentMethod";
 import {
   IReceiptCreate,
@@ -97,6 +98,8 @@ interface ReceiptSectionProps {
   close: () => void;
   commandDetailsCollection: ICommandDetailsGet[];
   commandId?: number;
+  /** Cliente registrado asignado en la comanda: el comprobante lo usa y no se puede cambiar aquí. */
+  commandCustomer?: ICustomerGet | null;
   discount: number;
   discountType: DiscountType;
 }
@@ -106,6 +109,7 @@ const ReceiptSection: React.FC<ReceiptSectionProps> = ({
   close,
   commandDetailsCollection,
   commandId,
+  commandCustomer = null,
   discount,
   discountType,
 }) => {
@@ -139,7 +143,7 @@ const ReceiptSection: React.FC<ReceiptSectionProps> = ({
     additionalAmount: 0,
     discount,
     discountType,
-    customer: null,
+    customer: commandCustomer,
     receiptDetailsCollection: [],
     total: baseTotalAfterDiscount,
     amountDue: baseTotalAfterDiscount,
@@ -147,6 +151,13 @@ const ReceiptSection: React.FC<ReceiptSectionProps> = ({
 
   const [receiptDetails, setReceiptDetails] =
     useState<IReceiptInfo>(initialValues);
+
+  // Si la comanda tiene cliente registrado, el comprobante queda fijado a ese cliente.
+  useEffect(() => {
+    if (commandCustomer) {
+      setReceiptDetails((prev) => ({ ...prev, customer: commandCustomer }));
+    }
+  }, [commandCustomer]);
 
   useEffect(() => {
     setReceiptDetails((prev) => {
@@ -351,6 +362,7 @@ const ReceiptSection: React.FC<ReceiptSectionProps> = ({
               receiptDetails={receiptDetails}
               loadingSubmit={loadingSubmit}
               setReceiptDetails={setReceiptDetails}
+              lockedCustomer={commandCustomer}
             />
           </Grid>
 

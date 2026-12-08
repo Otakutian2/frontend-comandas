@@ -41,6 +41,7 @@ import { ICustomerGet } from "@/interfaces";
 import CustomerSearchSelect from "@/features/Customer/CustomerSearchSelect";
 import CustomerAddForm from "@/features/Customer/CustomerAddForm";
 import CustomerPurchaseHistoryDialog from "@/features/Customer/CustomerPurchaseHistoryDialog";
+import CommandDeliveryAddress from "@/features/Command/CommandDeliveryAddress";
 
 interface CommandAddProps {
   table?: ITableGet | null;
@@ -75,10 +76,6 @@ const CommandAddForm: React.FC<CommandAddProps> = ({
   // Si no hay mesa en `table` ni en `command.tableRestaurant`, es takeaway
   const isTakeWay =
     router.query?.type === "takeaway" || (!table && !command?.tableRestaurant);
-    console.log(router.query);
-    console.log(command);
-    console.log(isTakeWay);
-    
   const tableId = router.query?.tableId as string;
   let verifyCantSeat = !isTakeWay;
 
@@ -134,6 +131,16 @@ const CommandAddForm: React.FC<CommandAddProps> = ({
     if (newMode === "anonymous") {
       setSelectedCustomer(null);
     }
+    customRef?.current?.setFieldValue("customerAddressId", null);
+    customRef?.current?.setFieldValue("deliveryAddress", "");
+  };
+
+  // Al elegir (o quitar) un cliente registrado se preselecciona su dirección principal.
+  const [autoSelectPrimary, setAutoSelectPrimary] = useState(false);
+  const handleSelectCustomer = (customer: ICustomerGet | null) => {
+    setSelectedCustomer(customer);
+    customRef?.current?.setFieldValue("customerAddressId", null);
+    setAutoSelectPrimary(customer != null);
   };
 
   // if (!command) {
@@ -208,6 +215,8 @@ const CommandAddForm: React.FC<CommandAddProps> = ({
       initialValues={{
         seatCount: command?.seatCount || 1,
         customerAnonymous: command?.customerAnonymous || "",
+        customerAddressId: command?.customerAddressId ?? null,
+        deliveryAddress: command?.deliveryAddress || "",
         discountType: command?.discountType || "none",
         discount: command?.discount || 0,
       }}
@@ -446,7 +455,7 @@ const CommandAddForm: React.FC<CommandAddProps> = ({
                               variant="outlined"
                               color="error"
                               startIcon={<CloseIcon fontSize="small" />}
-                              onClick={() => setSelectedCustomer(null)}
+                              onClick={() => handleSelectCustomer(null)}
                               disabled={!canManageCommand || isSubmitting}
                               sx={{ borderRadius: 1.5, textTransform: "none" }}
                             >
@@ -459,7 +468,7 @@ const CommandAddForm: React.FC<CommandAddProps> = ({
                           <Grid item xs={12} sm={8} md={8.5}>
                             <CustomerSearchSelect
                               value={selectedCustomer}
-                              onChange={setSelectedCustomer}
+                              onChange={handleSelectCustomer}
                               label="Buscar cliente (nombre o documento)"
                               placeholder="Escribe al menos 2 caracteres..."
                               fullWidth
@@ -513,6 +522,26 @@ const CommandAddForm: React.FC<CommandAddProps> = ({
                         size="medium"
                       />
                     )}
+
+                    {isTakeWay &&
+                      (customerMode === "anonymous" || selectedCustomer) && (
+                        <Box sx={{ mt: 2, pt: 2, borderTop: "1px dashed", borderColor: "divider" }}>
+                          <CommandDeliveryAddress
+                            customer={customerMode === "registered" ? selectedCustomer : null}
+                            customerAddressId={values?.customerAddressId ?? null}
+                            deliveryAddress={values?.deliveryAddress || ""}
+                            onAddressChange={(addressId) =>
+                              setFieldValue("customerAddressId", addressId)
+                            }
+                            onDeliveryTextChange={(text) =>
+                              setFieldValue("deliveryAddress", text)
+                            }
+                            autoSelectPrimary={autoSelectPrimary}
+                            onAutoSelectDone={() => setAutoSelectPrimary(false)}
+                            disabled={!canManageCommand || isSubmitting}
+                          />
+                        </Box>
+                      )}
                   </Paper>
                 </Grid>
 

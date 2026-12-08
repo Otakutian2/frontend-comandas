@@ -11,6 +11,10 @@ interface ICommandPrincipal {
   seatCount?: number;
   customerAnonymous?: string | null;
   customerId?: number | null;
+  /** Pedido para llevar: dirección registrada del cliente (null = recojo en local). */
+  customerAddressId?: number | null;
+  /** Copia guardada de la dirección (respuesta) o texto libre para cliente anónimo (petición). */
+  deliveryAddress?: string | null;
   discountType?: DiscountType;
   discount?: number | null;
 }
@@ -43,6 +47,8 @@ interface ICommandForTable {
   employee: IEmployeeGet;
   quantityOfDish: number;
   customerAnonymous?: string | null;
+  /** Dirección de entrega guardada (null/vacía en pedido para llevar = recojo en local). */
+  deliveryAddress?: string | null;
 }
 
 interface ICommandDetailsPrincipal {

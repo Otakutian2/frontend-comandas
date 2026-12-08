@@ -19,6 +19,11 @@ const createCommandSchemaDynamic = (
         .nullable()
         .optional(),
       customerId: Yup.number().nullable().optional(),
+      customerAddressId: Yup.number().nullable().optional(),
+      deliveryAddress: Yup.string()
+        .max(250, "La dirección de entrega no puede superar los 250 caracteres")
+        .nullable()
+        .optional(),
       discountType: Yup.string().oneOf(["none", "percentage", "amount"]).required(),
       discount: Yup.number()
         .typeError("Debe ser un número")
