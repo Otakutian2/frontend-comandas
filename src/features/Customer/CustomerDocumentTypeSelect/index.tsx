@@ -7,10 +7,12 @@ import { ICustomerDocumentTypeGet } from "@/interfaces";
 // La lista se cachea en estado local (es de lectura casi-estática).
 interface ICustomerDocumentTypeSelectProps {
   value: number | null;
-  onChange: (id: number | null) => void;
+  // El segundo parámetro expone el tipo completo (code) para quien lo necesite.
+  onChange: (id: number | null, type?: ICustomerDocumentTypeGet | null) => void;
   label?: string;
   required?: boolean;
   disabled?: boolean;
+  size?: "medium" | "small";
 }
 
 const CustomerDocumentTypeSelect: React.FC<ICustomerDocumentTypeSelectProps> = ({
@@ -19,6 +21,7 @@ const CustomerDocumentTypeSelect: React.FC<ICustomerDocumentTypeSelectProps> = (
   label = "Tipo de documento",
   required = false,
   disabled = false,
+  size,
 }) => {
   const [types, setTypes] = useState<ICustomerDocumentTypeGet[]>([]);
   const [loading, setLoading] = useState(false);
@@ -45,8 +48,9 @@ const CustomerDocumentTypeSelect: React.FC<ICustomerDocumentTypeSelectProps> = (
       value={selected}
       loading={loading}
       disabled={disabled}
+      size={size}
       handleChange={(t: ICustomerDocumentTypeGet | null) =>
-        onChange(t?.id ?? null)
+        onChange(t?.id ?? null, t)
       }
       textFieldProps={{
         label,

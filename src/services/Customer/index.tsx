@@ -92,6 +92,29 @@ export const createCustomer = async (
   );
 };
 
+// Resultado de la verificación previa al alta: nameMatches solo avisa;
+// documentMatch / phoneMatch / emailMatch bloquean la creación.
+export interface ICustomerDuplicateCheckResult {
+  nameMatches: ICustomerGet[];
+  documentMatch: ICustomerGet | null;
+  phoneMatch: ICustomerGet | null;
+  emailMatch: ICustomerGet | null;
+  hasBlockingDuplicates: boolean;
+}
+
+// Busca coincidencias (sin mayúsculas/minúsculas, espacios de más ni tildes) antes de crear.
+export const checkCustomerDuplicates = async (dto: {
+  fullName?: string | null;
+  document?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}): Promise<ICustomerDuplicateCheckResult> => {
+  return createObject<ICustomerDuplicateCheckResult, typeof dto>(
+    `${BASE}/check-duplicates`,
+    dto
+  );
+};
+
 // Actualiza un cliente existente. Mismo DTO que create.
 export const updateCustomer = async (
   id: number,
@@ -115,6 +138,13 @@ export const getCustomerDocumentTypes = async (): Promise<
   return getObject<ICustomerDocumentTypeGet[]>(
     "api/customer-document-type"
   );
+};
+
+// Lista las direcciones de un cliente.
+export const getCustomerAddresses = async (
+  customerId: number
+): Promise<ICustomerAddressGet[]> => {
+  return getObject<ICustomerAddressGet[]>(`${BASE}/${customerId}/addresses`);
 };
 
 // Agrega una dirección a un cliente existente.
@@ -151,6 +181,8 @@ export const getCustomerPurchaseHistory = async (
   if (filters?.receiptTypeId) {
     query.set("receiptTypeId", String(filters.receiptTypeId));
   }
+  if (filters?.page) query.set("page", String(filters.page));
+  if (filters?.pageSize) query.set("pageSize", String(filters.pageSize));
   const queryString = query.toString();
   const url = `${BASE}/${customerId}/purchase-history${
     queryString ? `?${queryString}` : ""

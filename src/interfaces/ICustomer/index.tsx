@@ -45,13 +45,14 @@ interface ICustomerGet extends ICustomerPrincipal {
   isFinalConsumer: boolean;
   documentType?: ICustomerDocumentTypeGet | null;
   addressList: ICustomerAddressGet[];
+  primaryAddress?: string | null;
   createdAt: string;
   updatedAt?: string | null;
 
-  // Legacy en GET: nunca null (siempre string vacío en backend).
+  // Legacy en GET: dni es null cuando el cliente no tiene documento.
   firstName: string;
   lastName: string;
-  dni: string;
+  dni: string | null;
 }
 
 export type {

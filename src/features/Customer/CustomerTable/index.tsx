@@ -17,6 +17,7 @@ import ReceiptLongIcon from "@mui/icons-material/ReceiptLong";
 import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
 import PhoneOutlinedIcon from "@mui/icons-material/PhoneOutlined";
 import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
+import PlaceOutlinedIcon from "@mui/icons-material/PlaceOutlined";
 import PeopleAltOutlinedIcon from "@mui/icons-material/PeopleAltOutlined";
 import PersonSearchIcon from "@mui/icons-material/PersonSearch";
 import {
@@ -271,6 +272,40 @@ const CustomerTable: React.FC<ICustomerTableProps> = ({
               {email}
             </Typography>
           </Box>
+        );
+      },
+    },
+    {
+      field: "primaryAddress",
+      headerName: "Dirección",
+      minWidth: 200,
+      flex: 1.6,
+      sortable: false,
+      renderCell: (params: GridRenderCellParams<any, ICustomerGet>) => {
+        const address = params.row.primaryAddress;
+        if (!address) {
+          return (
+            <Typography variant="body2" color="text.disabled" sx={{ fontStyle: "italic" }}>
+              —
+            </Typography>
+          );
+        }
+        return (
+          <Tooltip title={address} arrow>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0 }}>
+              <PlaceOutlinedIcon sx={{ fontSize: 15, color: "text.secondary", flexShrink: 0 }} />
+              <Typography
+                variant="body2"
+                sx={{
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {address}
+              </Typography>
+            </Box>
+          </Tooltip>
         );
       },
     },

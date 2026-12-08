@@ -1,24 +1,29 @@
 import React, { useRef, useState } from "react";
 import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
+import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Grid from "@mui/material/Grid";
-import InputAdornment from "@mui/material/InputAdornment";
+import IconButton from "@mui/material/IconButton";
+import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
+import ListItemText from "@mui/material/ListItemText";
+import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import PersonIcon from "@mui/icons-material/Person";
+import CloseIcon from "@mui/icons-material/Close";
+import PersonAddAlt1OutlinedIcon from "@mui/icons-material/PersonAddAlt1Outlined";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import { Formik, Form } from "formik";
+import { Formik, Form, FormikHelpers, FormikProps } from "formik";
 import { AxiosError } from "axios";
-import Swal from "sweetalert2";
 import customerCreateSchema from "@/schemas/Customer";
-import { createCustomer, searchCustomers } from "@/services/Customer";
+import { checkCustomerDuplicates, createCustomer } from "@/services/Customer";
 import { showSuccessToastMessage } from "@/lib/Messages";
 import { ICustomerGet, ICustomerPrincipal } from "@/interfaces";
 import { IReceiptInfo } from "@/interfaces/IReceipt";
@@ -60,6 +65,54 @@ const initialValues: ICustomerPrincipal = {
   dni: "",
 };
 
+// Largo fijo y solo dígitos para los documentos peruanos con formato conocido.
+const NUMERIC_DOCUMENT_LENGTH: Record<string, number> = {
+  DNI: 8,
+  RUC: 11,
+};
+
+// Campos del formulario que pueden recibir un error del backend.
+const FORM_FIELDS = ["fullName", "document", "documentTypeId", "phone", "email", "addresses"] as const;
+
+// Convierte la clave de error del backend ("FullName", "Addresses[0].Address", "$.email")
+// al campo de Formik correspondiente.
+const toFormField = (key: string): string | null => {
+  const head = key.replace(/^\$\./, "").split(/[.[]/)[0];
+  const camel = head.charAt(0).toLowerCase() + head.slice(1);
+  return (FORM_FIELDS as readonly string[]).includes(camel) ? camel : null;
+};
+
+type ApiErrorBody = {
+  message?: string;
+  title?: string;
+  errors?: Record<string, string | string[]>;
+  existingCustomerId?: number | null;
+};
+
+const describeCustomer = (c: ICustomerGet) =>
+  [c.document ? `${c.documentType?.name ?? "Doc"}: ${c.document}` : null, c.phone ? `Tel: ${c.phone}` : null, c.email]
+    .filter(Boolean)
+    .join(" • ") || "Sin documento ni contacto";
+
+// Bloque de campos con título propio dentro del formulario.
+const FormSection: React.FC<{ title: string; children: React.ReactNode }> = ({
+  title,
+  children,
+}) => (
+  <Box component="section">
+    <Typography
+      variant="subtitle2"
+      component="h3"
+      fontWeight={700}
+      color="text.primary"
+      sx={{ mb: 1.5 }}
+    >
+      {title}
+    </Typography>
+    {children}
+  </Box>
+);
+
 const CustomerAddForm: React.FC<ICustomerAddFormProps> = ({
   open,
   closeDialog,
@@ -67,316 +120,461 @@ const CustomerAddForm: React.FC<ICustomerAddFormProps> = ({
   setDni,
   onCustomerCreated,
 }) => {
+  const formikRef = useRef<FormikProps<ICustomerPrincipal>>(null);
   const [messageError, setMessageError] = useState<string>("");
-  const [matchingCustomers, setMatchingCustomers] = useState<ICustomerGet[]>([]);
-  const [isSearchingMatches, setIsSearchingMatches] = useState(false);
-  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [documentTypeCode, setDocumentTypeCode] = useState<string | null>(null);
+  // Cliente existente que bloquea el alta (mismo documento, teléfono o email).
+  const [blockingCustomer, setBlockingCustomer] = useState<ICustomerGet | null>(null);
+  // Coincidencias por nombre pendientes de decisión (usar existente o crear igual).
+  const [nameMatches, setNameMatches] = useState<ICustomerGet[]>([]);
 
-  const checkNameMatches = (name: string) => {
-    if (searchDebounceRef.current) {
-      clearTimeout(searchDebounceRef.current);
-    }
-    const query = name.trim();
-    if (query.length < 2) {
-      setMatchingCustomers([]);
-      setIsSearchingMatches(false);
-      return;
-    }
-    setIsSearchingMatches(true);
-    searchDebounceRef.current = setTimeout(async () => {
-      try {
-        const res = await searchCustomers({
-          fullName: query,
-          page: 1,
-          pageSize: 5,
-        });
-        setMatchingCustomers(res.items || []);
-      } catch {
-        setMatchingCustomers([]);
-      } finally {
-        setIsSearchingMatches(false);
-      }
-    }, 350);
+  const numericDocumentLength = documentTypeCode
+    ? NUMERIC_DOCUMENT_LENGTH[documentTypeCode.toUpperCase()]
+    : undefined;
+
+  const resetState = () => {
+    setMessageError("");
+    setDocumentTypeCode(null);
+    setBlockingCustomer(null);
+    setNameMatches([]);
   };
 
-  const handleClose = (resetForm?: () => void) => {
-    if (searchDebounceRef.current) {
-      clearTimeout(searchDebounceRef.current);
-    }
-    setMatchingCustomers([]);
-    setMessageError("");
-    if (resetForm) resetForm();
+  const handleClose = () => {
+    resetState();
+    formikRef.current?.resetForm();
     closeDialog();
   };
 
+  // Entrega el cliente (nuevo o existente) a quien abrió el formulario.
+  const deliverCustomer = (customer: ICustomerGet) => {
+    if (setReceiptDetails) {
+      setReceiptDetails((prev) => ({ ...prev, customer }));
+    }
+    if (setDni) {
+      setDni(customer.document ?? customer.dni ?? "");
+    }
+    if (onCustomerCreated) {
+      onCustomerCreated(customer);
+    }
+  };
+
+  const selectExistingCustomer = (customer: ICustomerGet) => {
+    deliverCustomer(customer);
+    handleClose();
+    showSuccessToastMessage(`Se seleccionó el cliente existente: ${customer.fullName}`);
+  };
+
+  // Muestra los errores del backend junto a cada campo y el motivo general arriba.
+  const showApiError = (err: unknown, helpers: FormikHelpers<ICustomerPrincipal>) => {
+    const error = err as AxiosError<ApiErrorBody>;
+    if (!error.response) {
+      setMessageError("No se pudo conectar con el servidor. Revisá la conexión e intentá de nuevo.");
+      return;
+    }
+    const data = error.response.data;
+    const fieldMessages: string[] = [];
+    if (data && typeof data === "object" && data.errors) {
+      Object.entries(data.errors).forEach(([key, value]) => {
+        const text = Array.isArray(value) ? value.join(" ") : String(value);
+        fieldMessages.push(text);
+        const field = toFormField(key);
+        if (field) {
+          helpers.setFieldTouched(field, true, false);
+          helpers.setFieldError(field, text);
+        }
+      });
+    }
+    const message =
+      (typeof data === "string" && data) ||
+      data?.message ||
+      (fieldMessages.length > 0 ? fieldMessages.join(" ") : null) ||
+      `No se pudo registrar el cliente (error ${error.response.status}).`;
+    setMessageError(message);
+  };
+
+  const create = async (values: ICustomerPrincipal, helpers: FormikHelpers<ICustomerPrincipal>) => {
+    helpers.setSubmitting(true);
+    try {
+      const customer = await createCustomer(values);
+      deliverCustomer(customer);
+      handleClose();
+      showSuccessToastMessage("El cliente se ha registrado correctamente");
+    } catch (err) {
+      showApiError(err, helpers);
+    } finally {
+      helpers.setSubmitting(false);
+    }
+  };
+
+  // Guardar: primero verifica coincidencias en el servidor (siempre, con los datos actuales).
+  const handleSubmit = async (values: ICustomerPrincipal, helpers: FormikHelpers<ICustomerPrincipal>) => {
+    setMessageError("");
+    setBlockingCustomer(null);
+    setNameMatches([]);
+
+    let check;
+    try {
+      check = await checkCustomerDuplicates({
+        fullName: values.fullName,
+        document: values.document,
+        phone: values.phone,
+        email: values.email,
+      });
+    } catch (err) {
+      const error = err as AxiosError<ApiErrorBody>;
+      setMessageError(
+        error.response
+          ? `No se pudo verificar si el cliente ya existe (error ${error.response.status}). Intentá de nuevo.`
+          : "No se pudo verificar si el cliente ya existe: sin conexión con el servidor."
+      );
+      helpers.setSubmitting(false);
+      return;
+    }
+
+    // Duplicados que bloquean: se marcan en su campo con el cliente que ya los tiene.
+    const blocking: Array<[keyof ICustomerPrincipal, ICustomerGet | null, string]> = [
+      ["document", check.documentMatch, "El documento ya está registrado para"],
+      ["phone", check.phoneMatch, "El teléfono ya está registrado para"],
+      ["email", check.emailMatch, "El email ya está registrado para"],
+    ];
+    const found = blocking.filter(([, match]) => match != null) as Array<
+      [keyof ICustomerPrincipal, ICustomerGet, string]
+    >;
+    if (found.length > 0) {
+      found.forEach(([field, match, text]) => {
+        const suffix = match.isActive ? "" : " (dado de baja)";
+        helpers.setFieldTouched(field, true, false);
+        helpers.setFieldError(field, `${text} "${match.fullName}"${suffix}.`);
+      });
+      setBlockingCustomer(found[0][1].isActive ? found[0][1] : null);
+      setMessageError("No se puede crear: ya existe un cliente con estos datos. Corregí los campos marcados o usá el cliente existente.");
+      helpers.setSubmitting(false);
+      return;
+    }
+
+    // Mismo nombre (sin mayúsculas, espacios de más ni tildes): el usuario decide.
+    if (check.nameMatches.length > 0) {
+      setNameMatches(check.nameMatches);
+      helpers.setSubmitting(false);
+      return;
+    }
+
+    await create(values, helpers);
+  };
+
   return (
-    <Dialog open={open} onClose={() => handleClose()} maxWidth="md" fullWidth>
-      <DialogTitle>Nuevo Cliente</DialogTitle>
-      <Formik<ICustomerPrincipal>
-        initialValues={initialValues}
-        validateOnChange={false}
-        validationSchema={customerCreateSchema}
-        onSubmit={async (newCustomer, { setSubmitting }) => {
-          // Si hay coincidencias de nombre, alertar antes de guardar que se está agregando duplicado
-          const trimmed = newCustomer.fullName.trim().toLowerCase();
-          const duplicate =
-            matchingCustomers.find(
-              (c) => c.fullName.trim().toLowerCase() === trimmed
-            ) || (matchingCustomers.length > 0 ? matchingCustomers[0] : null);
-
-          if (duplicate) {
-            const confirmResult = await Swal.fire({
-              icon: "warning",
-              title: "Cliente duplicado",
-              html: `Ya existe un cliente registrado con nombre similar o idéntico: <strong>${duplicate.fullName}</strong>${
-                duplicate.document ? ` (${duplicate.document})` : ""
-              }.<br/><br/>¿Deseas agregarlo de todas formas?`,
-              showCancelButton: true,
-              confirmButtonText: "Sí, agregar duplicado",
-              cancelButtonText: "Cancelar y revisar",
-              customClass: {
-                actions: "custom-actions",
-                confirmButton: "custom-confirm custom-confirm-create",
-                cancelButton: "custom-cancel",
-              },
-              allowOutsideClick: false,
-              allowEscapeKey: false,
-            });
-
-            if (!confirmResult.isConfirmed) {
-              setSubmitting(false);
-              return;
-            }
-          }
-
-          try {
-            const customer = await createCustomer(newCustomer);
-
-            setMessageError("");
-            setMatchingCustomers([]);
-            // Back-compat: si el consumidor pasó estos setters, los invocamos.
-            if (setReceiptDetails) {
-              setReceiptDetails((prev) => ({ ...prev, customer }));
-            }
-            if (setDni) {
-              setDni(customer.document ?? customer.dni ?? "");
-            }
-            if (onCustomerCreated) {
-              onCustomerCreated(customer);
-            }
-            closeDialog();
-            showSuccessToastMessage(
-              "El cliente se ha registrado correctamente"
-            );
-          } catch (err) {
-            const error = err as AxiosError<{
-              message?: string;
-              errors?: Record<string, string[]>;
-            }>;
-            const apiErrors = error.response?.data?.errors;
-            let msg = error.response?.data?.message;
-            if (!msg && apiErrors) {
-              msg = Object.values(apiErrors).flat().join(". ");
-            }
-            setMessageError(msg ?? "No se pudo registrar el cliente");
-          } finally {
-            setSubmitting(false);
-          }
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      maxWidth="sm"
+      fullWidth
+      aria-labelledby="customer-add-title"
+      PaperProps={{ sx: { borderRadius: 3 } }}
+    >
+      <DialogTitle
+        id="customer-add-title"
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 2,
+          p: 2.5,
         }}
       >
-        {({
-          values,
-          errors,
-          touched,
-          handleChange,
-          isSubmitting,
-          setFieldValue,
-          resetForm,
-        }) => (
-          <Form id="form-add-customer">
-            <DialogContent>
-              {messageError && <Alert severity="error">{messageError}</Alert>}
-              <Grid container spacing={2} marginY={1}>
-                <Grid item xs={12} sm={6}>
-                  <TextField
-                    id="fullName"
-                    name="fullName"
-                    type="text"
-                    label="Nombre completo"
-                    fullWidth
-                    required
-                    value={values.fullName}
-                    onChange={(e) => {
-                      handleChange(e);
-                      checkNameMatches(e.target.value);
-                    }}
-                    error={Boolean(touched.fullName && errors.fullName)}
-                    helperText={touched.fullName && errors.fullName}
-                    disabled={isSubmitting}
-                    InputProps={{
-                      endAdornment: isSearchingMatches ? (
-                        <InputAdornment position="end">
-                          <CircularProgress size={18} />
-                        </InputAdornment>
-                      ) : null,
-                    }}
-                  />
-                </Grid>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+          <Avatar sx={{ bgcolor: "primary.main", width: 40, height: 40 }}>
+            <PersonAddAlt1OutlinedIcon />
+          </Avatar>
+          <Box>
+            <Typography variant="h6" component="span" fontWeight={700} display="block">
+              Nuevo cliente
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Solo el nombre es obligatorio; el resto puedes completarlo después.
+            </Typography>
+          </Box>
+        </Box>
+        <IconButton
+          size="small"
+          aria-label="Cerrar"
+          onClick={handleClose}
+          sx={{ color: "text.secondary" }}
+        >
+          <CloseIcon fontSize="small" />
+        </IconButton>
+      </DialogTitle>
+      <Formik<ICustomerPrincipal>
+        innerRef={formikRef}
+        initialValues={initialValues}
+        validateOnBlur
+        validateOnChange={false}
+        validationSchema={customerCreateSchema}
+        onSubmit={handleSubmit}
+      >
+        {(formik) => {
+          const {
+            values,
+            errors,
+            touched,
+            handleChange,
+            handleBlur,
+            isSubmitting,
+            submitCount,
+            setFieldValue,
+            setFieldError,
+          } = formik;
+          // Un error se muestra en cuanto el campo se tocó o tras intentar guardar.
+          const fieldError = (field: keyof ICustomerPrincipal) =>
+            (touched[field] || submitCount > 0) && errors[field] ? String(errors[field]) : undefined;
+          // Al editar un campo con error del servidor, se limpia ese error.
+          const changeAndClear = (e: React.ChangeEvent<HTMLInputElement>) => {
+            handleChange(e);
+            if (errors[e.target.name as keyof ICustomerPrincipal]) setFieldError(e.target.name, undefined);
+          };
 
-                {matchingCustomers.length > 0 && (
-                  <Grid item xs={12}>
+          return (
+            <Form id="form-add-customer" noValidate>
+              <DialogContent dividers sx={{ px: 3, py: 2.5 }}>
+                <Stack spacing={3}>
+                  {messageError && (
                     <Alert
-                      severity="warning"
-                      icon={<WarningAmberIcon fontSize="inherit" />}
-                      sx={{
-                        borderRadius: 1.5,
-                        backgroundColor: (theme) =>
-                          theme.palette.mode === "dark"
-                            ? "rgba(237, 108, 2, 0.15)"
-                            : "rgba(237, 108, 2, 0.08)",
-                      }}
-                    >
-                      <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 0.5 }}>
-                        Coincidencias encontradas ({matchingCustomers.length}):
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        sx={{ display: "block", mb: 1, color: "text.secondary" }}
-                      >
-                        Ya existen clientes registrados con nombre similar. Puedes hacer clic en uno para seleccionarlo directamente o continuar registrándolo:
-                      </Typography>
-                      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-                        {matchingCustomers.map((match) => (
-                          <Chip
-                            key={match.id}
-                            icon={<PersonIcon fontSize="small" />}
-                            label={`${match.fullName}${
-                              match.document ? ` — ${match.document}` : ""
-                            }`}
+                      severity="error"
+                      role="alert"
+                      action={
+                        blockingCustomer ? (
+                          <Button
+                            color="inherit"
                             size="small"
-                            color="warning"
-                            variant="outlined"
-                            onClick={() => {
-                              if (setReceiptDetails) {
-                                setReceiptDetails((prev) => ({
-                                  ...prev,
-                                  customer: match,
-                                }));
-                              }
-                              if (setDni) {
-                                setDni(match.document ?? match.dni ?? "");
-                              }
-                              if (onCustomerCreated) {
-                                onCustomerCreated(match);
-                              }
-                              handleClose(resetForm);
-                              showSuccessToastMessage(
-                                "Se seleccionó el cliente existente"
-                              );
-                            }}
-                            sx={{ cursor: "pointer", fontWeight: 500 }}
-                          />
-                        ))}
-                      </Box>
+                            onClick={() => selectExistingCustomer(blockingCustomer)}
+                            sx={{ whiteSpace: "nowrap" }}
+                          >
+                            Usar existente
+                          </Button>
+                        ) : undefined
+                      }
+                    >
+                      <AlertTitle sx={{ mb: 0.25 }}>No se creó el cliente</AlertTitle>
+                      {messageError}
                     </Alert>
-                  </Grid>
-                )}
+                  )}
 
-                <Grid item xs={12} sm={6}>
-                  <TextField
-                    id="document"
-                    name="document"
-                    type="text"
-                    label="Nro. de documento"
-                    fullWidth
-                    value={values.document ?? ""}
-                    onChange={handleChange}
-                    error={Boolean(touched.document && errors.document)}
-                    helperText={touched.document && errors.document}
-                    disabled={isSubmitting}
-                  />
-                </Grid>
+                  <FormSection title="Datos del cliente">
+                    <TextField
+                      id="fullName"
+                      name="fullName"
+                      type="text"
+                      label="Nombre completo"
+                      size="small"
+                      fullWidth
+                      required
+                      autoFocus
+                      autoComplete="off"
+                      value={values.fullName}
+                      onChange={changeAndClear}
+                      onBlur={handleBlur}
+                      inputProps={{ maxLength: 100 }}
+                      error={Boolean(fieldError("fullName"))}
+                      helperText={
+                        fieldError("fullName") ||
+                        "Nombres y apellidos, o razón social si es empresa."
+                      }
+                      disabled={isSubmitting}
+                    />
+                  </FormSection>
 
-                <Grid item xs={12} sm={6}>
-                  <CustomerDocumentTypeSelect
-                    value={values.documentTypeId ?? null}
-                    onChange={(id) => setFieldValue("documentTypeId", id)}
-                    disabled={isSubmitting}
-                  />
-                </Grid>
+                  <FormSection title="Documento">
+                    <Grid container spacing={2}>
+                      <Grid item xs={12} sm={5}>
+                        <CustomerDocumentTypeSelect
+                          size="small"
+                          value={values.documentTypeId ?? null}
+                          onChange={(id, type) => {
+                            setFieldValue("documentTypeId", id);
+                            setDocumentTypeCode(type?.code ?? null);
+                          }}
+                          disabled={isSubmitting}
+                        />
+                      </Grid>
+                      <Grid item xs={12} sm={7}>
+                        <TextField
+                          id="document"
+                          name="document"
+                          type="text"
+                          label="Número de documento"
+                          size="small"
+                          fullWidth
+                          autoComplete="off"
+                          value={values.document ?? ""}
+                          onChange={(e) => {
+                            // DNI y RUC solo aceptan dígitos
+                            const raw = e.target.value;
+                            const next = numericDocumentLength
+                              ? raw.replace(/\D/g, "").slice(0, numericDocumentLength)
+                              : raw;
+                            setFieldValue("document", next);
+                            if (errors.document) setFieldError("document", undefined);
+                          }}
+                          onBlur={handleBlur}
+                          inputProps={{
+                            maxLength: numericDocumentLength ?? 20,
+                            inputMode: numericDocumentLength ? "numeric" : "text",
+                          }}
+                          error={Boolean(fieldError("document"))}
+                          helperText={
+                            fieldError("document") ||
+                            (numericDocumentLength
+                              ? `${numericDocumentLength} dígitos`
+                              : "Opcional")
+                          }
+                          disabled={isSubmitting}
+                        />
+                      </Grid>
+                    </Grid>
+                  </FormSection>
 
-                <Grid item xs={12} sm={6}>
-                  <TextField
-                    id="phone"
-                    name="phone"
-                    type="text"
-                    label="Teléfono"
-                    fullWidth
-                    value={values.phone ?? ""}
-                    onChange={handleChange}
-                    error={Boolean(touched.phone && errors.phone)}
-                    helperText={touched.phone && errors.phone}
-                    disabled={isSubmitting}
-                  />
-                </Grid>
+                  <FormSection title="Contacto">
+                    <Grid container spacing={2}>
+                      <Grid item xs={12} sm={5}>
+                        <TextField
+                          id="phone"
+                          name="phone"
+                          type="tel"
+                          label="Teléfono"
+                          size="small"
+                          fullWidth
+                          autoComplete="off"
+                          inputProps={{ inputMode: "tel", maxLength: 20 }}
+                          value={values.phone ?? ""}
+                          onChange={changeAndClear}
+                          onBlur={handleBlur}
+                          error={Boolean(fieldError("phone"))}
+                          helperText={fieldError("phone") || "Opcional"}
+                          disabled={isSubmitting}
+                        />
+                      </Grid>
+                      <Grid item xs={12} sm={7}>
+                        <TextField
+                          id="email"
+                          name="email"
+                          type="email"
+                          label="Email"
+                          size="small"
+                          fullWidth
+                          autoComplete="off"
+                          inputProps={{ maxLength: 150 }}
+                          value={values.email ?? ""}
+                          onChange={changeAndClear}
+                          onBlur={handleBlur}
+                          error={Boolean(fieldError("email"))}
+                          helperText={fieldError("email") || "Opcional"}
+                          disabled={isSubmitting}
+                        />
+                      </Grid>
+                    </Grid>
+                  </FormSection>
 
-                <Grid item xs={12}>
-                  <TextField
-                    id="email"
-                    name="email"
-                    type="email"
-                    label="Email"
-                    fullWidth
-                    value={values.email ?? ""}
-                    onChange={handleChange}
-                    error={Boolean(touched.email && errors.email)}
-                    helperText={touched.email && errors.email}
-                    disabled={isSubmitting}
-                  />
-                </Grid>
+                  <FormSection title="Direcciones">
+                    <CustomerAddressForm
+                      showTitle={false}
+                      addresses={values.addresses ?? []}
+                      onChange={(addrs) => {
+                        setFieldValue("addresses", addrs);
+                        if (errors.addresses) setFieldError("addresses", undefined);
+                      }}
+                      errors={submitCount > 0 ? errors.addresses : undefined}
+                      disabled={isSubmitting}
+                    />
+                  </FormSection>
 
-                <Grid item xs={12}>
-                  <CustomerAddressForm
-                    addresses={values.addresses ?? []}
-                    onChange={(addrs) => setFieldValue("addresses", addrs)}
-                    disabled={isSubmitting}
-                  />
-                </Grid>
-              </Grid>
-            </DialogContent>
+                  {submitCount > 0 && Object.keys(errors).length > 0 && !messageError && (
+                    <Alert severity="warning" role="alert">
+                      Revisá los campos marcados en rojo antes de guardar.
+                    </Alert>
+                  )}
+                </Stack>
+              </DialogContent>
 
-            <DialogActions>
-              <Box
-                sx={{
-                  display: "flex",
-                  width: "100%",
-                  gap: 2,
-                  flexWrap: "wrap",
-                }}
-              >
+              <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
                 <Button
-                  sx={{ flexGrow: 1 }}
-                  variant="contained"
-                  color="error"
+                  variant="outlined"
+                  color="inherit"
                   disabled={isSubmitting}
-                  onClick={() => {
-                    handleClose(resetForm);
-                  }}
+                  onClick={handleClose}
                 >
                   Cancelar
                 </Button>
                 <Button
-                  sx={{ flexGrow: 1 }}
                   variant="contained"
                   type="submit"
+                  disableElevation
                   disabled={isSubmitting}
+                  startIcon={
+                    isSubmitting ? <CircularProgress size={16} color="inherit" /> : undefined
+                  }
                 >
-                  {isSubmitting ? "Guardando..." : "Agregar"}
+                  {isSubmitting ? "Verificando..." : "Guardar cliente"}
                 </Button>
-              </Box>
-            </DialogActions>
-          </Form>
-        )}
+              </DialogActions>
+
+              {/* Coincidencias por nombre: decidir antes de crear */}
+              <Dialog
+                open={nameMatches.length > 0}
+                onClose={() => setNameMatches([])}
+                maxWidth="xs"
+                fullWidth
+                aria-labelledby="customer-matches-title"
+              >
+                <DialogTitle id="customer-matches-title" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                  <WarningAmberIcon color="warning" />
+                  Hay clientes con un nombre igual o parecido
+                </DialogTitle>
+                <DialogContent dividers>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                    Se compararon los nombres sin distinguir mayúsculas, espacios de más ni tildes,
+                    incluyendo nombres incompletos o con un error de tipeo. Si es la misma persona,
+                    usá el cliente existente.
+                  </Typography>
+                  <List dense disablePadding>
+                    {nameMatches.map((match) => (
+                      <ListItem
+                        key={match.id}
+                        disableGutters
+                        secondaryAction={
+                          <Button size="small" variant="outlined" onClick={() => selectExistingCustomer(match)}>
+                            Usar este
+                          </Button>
+                        }
+                        sx={{ pr: 12 }}
+                      >
+                        <ListItemText
+                          primary={match.fullName}
+                          secondary={describeCustomer(match)}
+                          primaryTypographyProps={{ fontWeight: 600 }}
+                        />
+                      </ListItem>
+                    ))}
+                  </List>
+                </DialogContent>
+                <DialogActions sx={{ px: 3, py: 1.5 }}>
+                  <Button color="inherit" onClick={() => setNameMatches([])}>
+                    Volver a revisar
+                  </Button>
+                  <Button
+                    variant="contained"
+                    color="warning"
+                    disableElevation
+                    onClick={() => {
+                      setNameMatches([]);
+                      create(values, formik);
+                    }}
+                  >
+                    Crear de todas formas
+                  </Button>
+                </DialogActions>
+              </Dialog>
+            </Form>
+          );
+        }}
       </Formik>
     </Dialog>
   );
